@@ -34,6 +34,9 @@ const dur = s => { s = Math.round(+s || 0); const m = Math.floor(s / 60), r = s 
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} },
                 del(k) { try { localStorage.removeItem(k); } catch {} } };
+// Εγγραφή με QR γυμναστηρίου: ?join=<κωδικός> → κρατιέται μέχρι να ολοκληρωθεί η εγγραφή
+(() => { const j = new URLSearchParams(location.search).get('join');
+  if (j && /^[a-f0-9]{6,32}$/i.test(j)) { store.set('join_code', j); history.replaceState(null, '', location.pathname + location.hash); } })();
 const isStaff = m => !!(m && (m.is_owner || m.is_coach) && m.gym_status === 'active');
 const e1rm = (w, r) => (w && r) ? w * (1 + r / 30) : 0;
 
@@ -183,11 +186,16 @@ function authLogo() {
   return `<div class="row nowrap"><div class="logo">${icon('dumbbell')}</div><div><b>Omnisoft Gym</b>
     <div class="muted small">Προγράμματα · πρόοδος · παρουσίες</div></div></div>`;
 }
-function renderAuth(mode = 'login') {
+function renderAuth(mode) {
   applyTheme(null);
+  const join = store.get('join_code');
+  if (!mode) mode = join ? 'signup' : 'login';
   const titles = { login: 'Σύνδεση', signup: 'Νέος λογαριασμός', reset: 'Επαναφορά κωδικού' };
   app.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="authForm">${authLogo()}
+    ${join ? `<div class="join-banner" id="joinBanner">Εγγραφή στο γυμναστήριο…</div>` : ''}
     <h1>${titles[mode]}</h1>
+    ${mode === 'signup' && join ? `<div class="field"><label>Ονοματεπώνυμο</label><input name="full_name" required autocomplete="name"></div>
+      <div class="field"><label>Τηλέφωνο (προαιρετικά)</label><input name="phone" type="tel" autocomplete="tel"></div>` : ''}
     <div class="field"><label>Email</label><input type="email" name="email" required autocomplete="email" inputmode="email"></div>
     ${mode !== 'reset' ? `<div class="field"><label>Κωδικός</label><input type="password" name="password" required minlength="6"
         autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></div>` : ''}
@@ -197,20 +205,30 @@ function renderAuth(mode = 'login') {
         `<button type="button" class="link-btn" data-mode="signup">Νέος λογαριασμός</button>
          <button type="button" class="link-btn" data-mode="reset">Ξέχασα τον κωδικό</button>`}
     </div>
-    ${mode === 'signup' ? `<p class="muted small">Αθλητές και προπονητές: χρησιμοποιήστε το email που έχει δηλώσει το γυμναστήριό σας.
+    ${mode === 'signup' && !join ? `<p class="muted small">Αθλητές και προπονητές: χρησιμοποιήστε το email που έχει δηλώσει το γυμναστήριό σας.
        Ιδιοκτήτες: μετά την εγγραφή δηλώνετε το γυμναστήριό σας.</p>` : ''}
+    ${mode === 'signup' && join ? `<p class="muted small">Θα σου έρθει email επιβεβαίωσης. Πάτησέ το και θα μπεις κατευθείαν στο γυμναστήριο.</p>` : ''}
+    ${join ? `<p class="tiny center" style="margin-top:10px"><button type="button" class="link-btn" id="noJoin">Δεν θέλω εγγραφή σε γυμναστήριο</button></p>` : ''}
     <p class="tiny muted center" style="margin-top:14px"><a href="privacy.html" target="_blank" rel="noopener">Πολιτική απορρήτου</a></p>
   </form></div>`;
   $$('[data-mode]').forEach(b => b.onclick = () => renderAuth(b.dataset.mode));
+  if (join) {
+    $('#noJoin').onclick = () => { store.del('join_code'); renderAuth('login'); };
+    sb.rpc('gym_join_info', { p_code: join }).then(({ data }) => { const b = $('#joinBanner'); if (!b) return;
+      const g = data && data[0];
+      if (g) { b.innerHTML = `Εγγραφή στο <b>${esc(g.gym_name)}</b>`; if (g.primary_color) b.style.borderColor = g.primary_color; }
+      else { b.textContent = 'Ο σύνδεσμος εγγραφής δεν ισχύει. Ζητήστε νέο QR από το γυμναστήριο.'; b.classList.add('bad'); store.del('join_code'); } });
+  }
   $('#authForm').onsubmit = async e => {
     e.preventDefault();
     const f = new FormData(e.target), email = f.get('email').trim(), password = f.get('password');
     const btn = $('button.btn', e.target); btn.disabled = true;
-    const redirectTo = location.origin + location.pathname;
+    const redirectTo = location.origin + location.pathname + (join ? '?join=' + encodeURIComponent(join) : '');
     try {
       if (mode === 'login') await q(sb.auth.signInWithPassword({ email, password }));
       else if (mode === 'signup') {
-        const d = await q(sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } }));
+        const meta = join ? { full_name: (f.get('full_name') || '').trim(), phone: (f.get('phone') || '').trim() } : {};
+        const d = await q(sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: meta } }));
         if (!d.session) { toast('Στάλθηκε email επιβεβαίωσης'); renderAuth('login'); }
       } else { await q(sb.auth.resetPasswordForEmail(email, { redirectTo })); toast('Στάλθηκε email επαναφοράς'); renderAuth('login'); }
     } catch {} finally { btn.disabled = false; }
@@ -1229,7 +1247,7 @@ routes.members = async (view, mode) => {
   let tab = mode === 'team' ? 'staff' : (store.get('mem_tab') || 'active'), search = '';
   if (!TABS.some(t => t[0] === tab)) tab = 'active';
   view.innerHTML = `
-    <div class="head-row"><h1>${mode === 'team' ? 'Προπονητές' : 'Μέλη'} ${help('members')}</h1><button class="btn small" id="add">${icon('plus', 'sm')}${mode === 'team' ? 'Νέος' : 'Νέο μέλος'}</button></div>
+    <div class="head-row"><h1>${mode === 'team' ? 'Προπονητές' : 'Μέλη'} ${help('members')}</h1><div class="row nowrap" style="gap:6px">${mode === 'team' ? '' : `<button class="btn secondary small" id="jqM" aria-label="QR εγγραφής">${icon('qr', 'sm')}QR</button>`}<button class="btn small" id="add">${icon('plus', 'sm')}${mode === 'team' ? 'Νέος' : 'Νέο μέλος'}</button></div></div>
     <div class="seg scroll" id="flt">${TABS.map(([k, l, f]) => `<button data-f="${k}" class="${k === tab ? 'active' : ''}">${l} <span class="cnt">${ms.filter(f).length}</span></button>`).join('')}</div>
     <div class="search">${icon('search', 'sm')}<input id="q" placeholder="Αναζήτηση ονόματος ή email"></div>
     <div id="hint"></div><div class="card rows" id="list"></div>`;
@@ -1252,6 +1270,7 @@ routes.members = async (view, mode) => {
   $('#q').oninput = e => { search = e.target.value.toLowerCase(); draw(); };
   $$('#flt button').forEach(c => c.onclick = () => { tab = c.dataset.f; if (mode !== 'team') store.set('mem_tab', tab); $$('#flt button').forEach(x => x.classList.toggle('active', x === c)); draw(); });
   $('#add').onclick = () => memberSheet(null, () => route());
+  if ($('#jqM')) $('#jqM').onclick = joinQrSheet;
   draw();
 };
 
@@ -1273,6 +1292,9 @@ routes.settings = async view => {
         ${P0 ? `<div class="kpi"><b>${money(P0.amount)}</b><span>προηγούμενη · ${P0.active_athletes} αθλητές</span></div>` : ''}</div>
       <p class="small muted" style="margin:0">Περίοδος ${fmtDate(B.period_from)} – ${fmtDate(addDays(B.period_to || todayISO(), -1))}. ${billRule(B)}
         Ενεργός είναι όποιος έχει έστω μία παρουσία μέσα στην περίοδο.</p></div>
+    <div class="card row between nowrap"><div><h3 style="margin:0">QR εγγραφής αθλητών</h3>
+      <p class="small muted" style="margin:4px 0 0">Ο αθλητής σκανάρει, φτιάχνει λογαριασμό και μπαίνει κατευθείαν στο γυμναστήριο.</p></div>
+      <button class="btn secondary small" id="jqS">${icon('qr', 'sm')}Εμφάνιση</button></div>
     <form class="card" id="gf"><h3>Γυμναστήριο</h3><div class="form-grid" style="margin-top:10px">
       <div class="field"><label>Όνομα</label><input name="name" value="${esc(g.name)}"></div>
       <div class="field"><label>Πόλη</label><input name="city" value="${esc(g.city || '')}"></div>
@@ -1293,6 +1315,7 @@ routes.settings = async view => {
       <label class="check" style="margin:4px 0 14px"><input type="checkbox" name="booking_requires_sub" ${g.booking_requires_sub !== false ? 'checked' : ''}>Κράτηση μόνο με ενεργή συνδρομή</label>
       <button class="btn block">Αποθήκευση</button></form>
     <div class="card small muted">${icon('trend', 'sm')} Οι προτάσεις κιλών ρυθμίζονται ανά άσκηση μέσα στο πρόγραμμα (Αυτόματα / Σταθερά).</div>`;
+  $('#jqS').onclick = joinQrSheet;
   $('#gf').onsubmit = async e => { e.preventDefault(); const f = e.target, upd = {};
     ['name', 'city', 'phone', 'logo_url', 'address', 'email', 'website'].forEach(k => upd[k] = f[k].value.trim() || null);
     upd.expired_policy = f.expired_policy.value; upd.expiring_days = num(f.expiring_days.value) || 7;
@@ -2565,7 +2588,7 @@ const SUBS = {
     const ctN = Object.fromEntries(cts.map(c => [c.id, c.name]));
     const actTxt = p => (p.activity_ids?.length ? p.activity_ids.map(i => ctN[i]).filter(Boolean).join(' + ') : 'Όλες οι δραστηριότητες') + (p.weekly_limit ? ` · ${p.weekly_limit}×/εβδ.` : '');
     el.innerHTML = `<div class="row between" style="margin-bottom:12px"><span class="muted small">${plans.filter(p => p.active).length} ενεργά πακέτα</span>
-      <div class="row nowrap" style="gap:6px"><button class="btn secondary small" id="prP">${icon('print', 'sm')}Εκτύπωση</button>
+      <div class="row nowrap" style="gap:6px"><button class="btn secondary small" id="jqP">${icon('qr', 'sm')}QR εγγραφής</button><button class="btn secondary small" id="prP">${icon('print', 'sm')}Εκτύπωση</button>
       <button class="btn small" id="np">${icon('plus', 'sm')}Πακέτο</button></div></div>
       <div class="grid cols-2">${plans.map(p => `<button class="card tap list-item" data-p="${p.id}" style="text-align:left;width:100%;${p.active ? '' : 'opacity:.5'}">
         <div class="logo" style="background:var(--brand-soft);color:var(--brand)">${icon(p.kind === 'time' ? 'clock' : 'checkSq')}</div>
@@ -2606,25 +2629,70 @@ const SUBS = {
     };
     $('#np').onclick = () => edit(null);
     $('#prP').onclick = () => printPlans(plans.filter(p => p.active));
+    $('#jqP').onclick = joinQrSheet;
     $$('[data-p]').forEach(b => b.onclick = () => edit(plans.find(p => p.id === b.dataset.p)));
   }
 };
+
+// ---------- QR εγγραφής αθλητών ----------
+let qrLib = null;
+function loadQR() {
+  if (window.qrcode) return Promise.resolve();
+  return qrLib || (qrLib = new Promise((res, rej) => { const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; sc.onload = res;
+    sc.onerror = () => { qrLib = null; rej(new Error('QR')); }; document.head.appendChild(sc); }));
+}
+const joinUrl = code => location.origin + location.pathname + '?join=' + code;
+function qrDataUrl(text, cell = 8) { const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make(); return qr.createDataURL(cell, 2); }
+async function gymJoin() {
+  const [g] = await Promise.all([q(sb.from('gyms').select('id, name, join_code, join_enabled').eq('id', st.cur.gym_id).single()), loadQR().catch(() => {})]);
+  return g;
+}
+async function joinQrSheet() {
+  let g; try { g = await gymJoin(); } catch { return; }
+  if (!window.qrcode) return toast('Δεν φόρτωσε το QR, δοκιμάστε ξανά', true);
+  const owner = st.cur.is_owner;
+  sheet('QR εγγραφής αθλητών', `<div class="center"><img class="join-qr" id="jqImg" alt="QR εγγραφής" src="${qrDataUrl(joinUrl(g.join_code))}"></div>
+    <p class="small center" style="margin:8px 0 2px">Ο αθλητής σκανάρει με την κάμερα του κινητού, φτιάχνει λογαριασμό και μπαίνει κατευθείαν στο <b>${esc(g.name)}</b>.</p>
+    <p class="tiny muted center" id="jqUrl" style="word-break:break-all">${esc(joinUrl(g.join_code))}</p>
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn secondary grow" id="jqCopy">Αντιγραφή συνδέσμου</button>
+      <button class="btn grow" id="jqPrint">${icon('print', 'sm')}Εκτύπωση</button></div>
+    ${owner ? `<button class="btn ghost block" id="jqNew" style="margin-top:8px">Νέος κωδικός</button>
+      <p class="tiny muted center" style="margin:4px 0 0">Ο νέος κωδικός ακυρώνει τα παλιά QR (π.χ. αν κυκλοφόρησε εκεί που δεν πρέπει).</p>` : ''}`, (el, close) => {
+    $('#jqCopy', el).onclick = async () => { try { await navigator.clipboard.writeText(joinUrl(g.join_code)); toast('Αντιγράφηκε'); } catch { toast('Αντιγράψτε τον σύνδεσμο χειροκίνητα', true); } };
+    $('#jqPrint', el).onclick = () => { close(); printJoinPoster(g); };
+    if (owner) $('#jqNew', el).onclick = () => confirmSheet('Νέος κωδικός', 'Τα QR που έχετε ήδη τυπώσει θα σταματήσουν να λειτουργούν. Συνέχεια;', 'Νέος κωδικός', async () => {
+      g.join_code = await q(sb.rpc('rotate_join_code', { p_gym: g.id }));
+      $('#jqImg', el).src = qrDataUrl(joinUrl(g.join_code)); $('#jqUrl', el).textContent = joinUrl(g.join_code); toast('Νέος κωδικός'); });
+  });
+}
+function printJoinPoster(g) {
+  $('#printArea')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div id="printArea"><section class="plpage qrposter">
+    <div class="plgym">${esc(g.name)}</div><h1 class="pltitle">Κάνε εγγραφή στην εφαρμογή</h1>
+    <img src="${qrDataUrl(joinUrl(g.join_code), 12)}" alt=""><p>Σκάναρε με την κάμερα του κινητού σου, φτιάξε λογαριασμό
+    και δες το πρόγραμμά σου, κλείσε θέση στα τμήματα και παρακολούθησε την πρόοδό σου.</p></section></div>`);
+  const done = () => { $('#printArea')?.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 200);
+}
 
 // ---------- Εκτύπωση τιμοκαταλόγου πακέτων (A4) με στοιχεία γυμναστηρίου ----------
 async function printPlans(plans) {
   if (!plans.length) return toast('Δεν υπάρχουν ενεργά πακέτα για εκτύπωση', true);
   const [g, ct] = await Promise.all([q(sb.from('gyms').select('*').eq('id', st.cur.gym_id).single()),
-    q(sb.from('class_types').select('name, dropin_price').eq('gym_id', st.cur.gym_id).eq('active', true).order('name'))]);
+    q(sb.from('class_types').select('name, dropin_price').eq('gym_id', st.cur.gym_id).eq('active', true).order('name')), loadQR().catch(() => {})]);
   const drop = ct.filter(t => t.dropin_price != null);
   sheet('Εκτύπωση πακέτων', `<p class="small muted" style="margin-top:0">Σελίδα A4 με τα ενεργά πακέτα και τα στοιχεία του γυμναστηρίου
       (από τις Ρυθμίσεις). Για να μη φαίνεται κάποιο πακέτο, κάντε το ανενεργό.</p>
     ${drop.length ? '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="ppD" checked>Τιμές μεμονωμένης προπόνησης ανά τμήμα</label>' : ''}
+    ${window.qrcode && g.join_code && g.join_enabled ? '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="ppQ" checked>QR εγγραφής στην εφαρμογή</label>' : ''}
     <div class="field"><label>Τίτλος</label><input id="ppT" value="Πακέτα συνδρομών"></div>
     <div class="field"><label>Σημείωση στο τέλος (προαιρετικά)</label><textarea id="ppN" rows="2" placeholder="π.χ. Οικογενειακή έκπτωση 10% · Δωρεάν δοκιμαστική προπόνηση"></textarea></div>
     ${!g.address && !g.email && !g.website ? `<p class="tiny muted">Συμπληρώστε διεύθυνση, email και ιστοσελίδα στις <a href="#/settings">Ρυθμίσεις</a> για να φαίνονται στο χαρτί.</p>` : ''}
     <button class="btn block" id="ppGo">${icon('print', 'sm')}Εκτύπωση</button>`, (el, close) => {
     $('#ppGo', el).onclick = () => {
-      const withD = $('#ppD', el)?.checked, title = $('#ppT', el).value.trim(), note = $('#ppN', el).value.trim(); close();
+      const withQ = $('#ppQ', el)?.checked, withD = $('#ppD', el)?.checked, title = $('#ppT', el).value.trim(), note = $('#ppN', el).value.trim(); close();
       const dur = p => p.kind === 'time' ? `${p.months} ${p.months === 1 ? 'μήνας' : 'μήνες'}` : `${p.visits} ${p.visits === 1 ? 'επίσκεψη' : 'επισκέψεις'}${p.valid_days ? ` · ισχύ ${p.valid_days} ημέρες` : ''}`;
       const contact = [g.address, g.city, g.phone && 'Τηλ. ' + g.phone, g.email, g.website].filter(Boolean);
       $('#printArea')?.remove();
@@ -2637,6 +2705,8 @@ async function printPlans(plans) {
         ${withD && drop.length ? `<h2 class="plsub">Μεμονωμένη προπόνηση</h2><table class="pltable"><tbody>${drop.map(t =>
           `<tr><td><b>${esc(t.name)}</b></td><td class="plprice">${money(t.dropin_price)}</td></tr>`).join('')}</tbody></table>` : ''}
         ${note ? `<div class="plnote">${esc(note)}</div>` : ''}
+        ${withQ ? `<div class="plqr"><img src="${qrDataUrl(joinUrl(g.join_code), 6)}" alt=""><div><b>Κάνε εγγραφή στην εφαρμογή</b>
+          <span>Σκάναρε με την κάμερα του κινητού σου για να δεις το πρόγραμμά σου και να κλείνεις θέση στα τμήματα.</span></div></div>` : ''}
         <footer class="plfoot">Τιμές σε ευρώ · ${fmtDate(todayISO())}</footer></section></div>`);
       const done = () => { $('#printArea')?.remove(); window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done);
@@ -2907,6 +2977,18 @@ function renderPrivacy() {
     try { await q(sb.rpc('accept_privacy', { p_version: PRIVACY_VERSION })); await start(); } catch { b.disabled = false; } };
 }
 
+// Όνομα χρήστη στο Supabase (Authentication → Users → Display name): «Όνομα · Γυμναστήριο (ρόλος)»
+function syncDisplayName() {
+  try {
+    const ms = st.memberships || [];
+    const role = m => m.is_owner ? 'ιδιοκτήτης' : m.is_coach ? 'προπονητής' : 'αθλητής';
+    const name = (ms[0] && ms[0].full_name) || '';
+    const label = (st.isAdmin ? 'Διαχειριστής · ' : '') + (ms.length ? `${name} · ${ms.map(m => `${m.gym_name} (${role(m)})`).join(', ')}` : st.user.email);
+    const md = st.user.user_metadata || {};
+    if (md.display_name !== label) sb.auth.updateUser({ data: { display_name: label, full_name: name || md.full_name || '' } }).catch(() => {});
+  } catch {}
+}
+
 async function start() {
   if (NOT_CONFIGURED) return renderConfigMissing();
   const { data } = await sb.auth.getSession();
@@ -2914,6 +2996,14 @@ async function start() {
   if (!st.user) return renderAuth();
   try { await loadMe(); } catch { return; }
   if (!(await privacyAccepted())) return renderPrivacy();
+  syncDisplayName();
+  const join = store.get('join_code');
+  if (join) {
+    store.del('join_code');
+    try { const r = await q(sb.rpc('join_gym', { p_code: join }));
+      store.set('gym_member', r.member_id); await loadMe();
+      toast(r.new ? `Καλώς ήρθες στο ${r.gym_name}!` : `Είσαι ήδη μέλος στο ${r.gym_name}`); } catch {}
+  }
   if (!st.memberships.length && !st.isAdmin) return renderRegisterGym();
   if (st.cur && st.cur.gym_status !== 'active' && !st.isAdmin && !st.memberships.some(m => m.gym_status === 'active')) return renderPending();
   shell(); route();

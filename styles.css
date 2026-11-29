@@ -389,6 +389,15 @@ h2.grp { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; marg
   .pltable .plprice { text-align: right; font-size: 16pt; font-weight: 800; white-space: nowrap; width: 35mm; }
   .plnote { margin-top: 9mm; padding: 4mm; border: .25mm solid #555; border-radius: 2mm; font-size: 11pt; white-space: pre-line; }
   .plfoot { margin-top: 10mm; font-size: 8.5pt; color: #555 !important; }
+  .plqr { display: flex; align-items: center; gap: 5mm; margin-top: 9mm; padding: 4mm; border: .25mm solid #555; border-radius: 2mm; break-inside: avoid; }
+  .plqr img { width: 30mm; height: 30mm; image-rendering: pixelated; }
+  .plqr b { display: block; font-size: 12pt; margin-bottom: 1.5mm; }
+  .plqr span { font-size: 10pt; }
+  .qrposter { text-align: center; padding-top: 30mm; }
+  .qrposter .plgym { font-size: 28pt; }
+  .qrposter .pltitle { font-size: 22pt; margin: 6mm 0 12mm; }
+  .qrposter img { width: 110mm; height: 110mm; image-rendering: pixelated; }
+  .qrposter p { font-size: 13pt; max-width: 130mm; margin: 10mm auto 0; }
 }
 
 /* ---------- Υπόδειξη εγκατάστασης (PWA) ---------- */
@@ -499,3 +508,8 @@ button.hist-row { cursor: pointer; }
 .act-progs .ap { display:grid; grid-template-columns:minmax(0,1fr) 70px auto; align-items:center; gap:8px; font-size:13px; }
 .act-progs .meter { margin:0; }
 .sub-debt { border-color:var(--b-bad); background:var(--bad-soft); }
+
+/* ---------- Εγγραφή με QR γυμναστηρίου ---------- */
+.join-banner { margin: 14px 0 4px; padding: 10px 12px; border: 2px solid var(--brand); border-radius: 12px; background: var(--brand-soft); font-size: 15px; }
+.join-banner.bad { border-color: var(--danger, #c62828); background: transparent; }
+.join-qr { width: min(260px, 70vw); height: auto; image-rendering: pixelated; background: #fff; padding: 10px; border-radius: 12px; }
