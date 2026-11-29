@@ -44,23 +44,17 @@ insert into public.exercise_library (code, name_el, name_en, muscle_group, equip
 
 do $$
 declare
-  g1 uuid; g2 uuid; coach uuid; coach2 uuid; a record; prog uuid; d uuid; pe record;
+  g1 uuid; coach uuid; a record; prog uuid; d uuid; pe record;
   dt date; k int; v_day int; sess uuid; w numeric; reps int; cnt int; last_n int;
   eq_rack uuid; eq_press uuid; eq_cable uuid; eq_bag uuid;
 begin
   -- Γυμναστήρια (demo χρώματα)
   insert into gyms (name, status, primary_color, secondary_color, city, approved_at)
     values ('Demo Fight Club', 'active', '#d71920', '#111111', 'Demo πόλη', now()) returning id into g1;
-  insert into gyms (name, status, primary_color, secondary_color, city, approved_at)
-    values ('Iron Box (demo)', 'active', '#1f6feb', '#0d1117', 'Demo πόλη', now()) returning id into g2;
 
   -- Προσωπικό
   insert into gym_members (gym_id, email, full_name, is_owner, is_coach)
     values (g1, 'coach@demo.gym', 'Προπονητής Demo', true, true) returning id into coach;
-  insert into gym_members (gym_id, email, full_name, is_owner, is_coach)
-    values (g2, 'owner@ironbox.demo', 'Ιδιοκτήτης Iron Box', true, true) returning id into coach2;
-  insert into gym_members (gym_id, email, full_name, is_athlete, coach_id, goal)
-    values (g2, 'athlete@ironbox.demo', 'Αθλητής Iron Box', true, coach2, 'Δύναμη');
 
   -- Εξοπλισμός (σαν να βγήκε από φωτογραφίες)
   insert into equipment (gym_id, name, equipment_type, ai_detected, ai_confidence) values
@@ -81,9 +75,6 @@ begin
          case l.equipment_type when 'barbell' then eq_rack when 'machine_leg_press' then eq_press
               when 'cable' then eq_cable when 'cable_row' then eq_cable when 'heavy_bag' then eq_bag end
   from exercise_library l;
-  insert into exercises (gym_id, library_id, name, muscle_group, metric_type, animation_code, increment_kg)
-  select g2, l.id, l.name_el, l.muscle_group, l.metric_type, l.code, l.default_increment_kg
-  from exercise_library l where l.equipment_type in ('barbell','dumbbell','bodyweight');
 
   -- Πρότυπο προγράμματος 3 ημερών
   insert into programs (gym_id, coach_id, name, goal, is_template, sessions_per_week)
