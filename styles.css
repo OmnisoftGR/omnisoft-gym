@@ -513,3 +513,36 @@ button.hist-row { cursor: pointer; }
 .join-banner { margin: 14px 0 4px; padding: 10px 12px; border: 2px solid var(--brand); border-radius: 12px; background: var(--brand-soft); font-size: 15px; }
 .join-banner.bad { border-color: var(--danger, #c62828); background: transparent; }
 .join-qr { width: min(260px, 70vw); height: auto; image-rendering: pixelated; background: #fff; padding: 10px; border-radius: 12px; }
+
+/* ---------- Μηνύματα ---------- */
+.nbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: #e5484d; color: #fff !important; font-size: 11px; font-weight: 800; line-height: 1; }
+.nbadge[hidden] { display: none; }
+.tabs a .nbadge { margin-left: 2px; }
+.bottomnav a { position: relative; }
+.bottomnav a .nbadge { position: absolute; top: 4px; left: calc(50% + 6px); }
+.nbadge.inline { position: static; vertical-align: 1px; }
+.push-card { gap: 10px; align-items: center; background: var(--brand-soft); border-color: transparent; }
+.push-card > .i { color: var(--brand); flex: none; }
+.ann .txt, .bubble .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ann .txt { margin-top: 6px; }
+.ann.unread { border-left: 4px solid var(--brand); }
+.chat-head { gap: 8px; align-items: center; padding: 4px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.chat-list { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 90px; min-height: 40vh; }
+.chat-day { align-self: center; font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
+.bubble { max-width: 82%; align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 8px 12px; }
+.bubble.me { align-self: flex-end; background: var(--brand); color: #fff; border-color: transparent; border-radius: 16px 16px 4px 16px; }
+.bubble .who { font-size: 12px; font-weight: 700; color: var(--brand); margin-bottom: 2px; }
+.bubble .when { font-size: 11px; opacity: .7; text-align: right; margin-top: 2px; }
+.chat-compose { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: flex-end; padding: 8px 0;
+  background: var(--bg); border-top: 1px solid var(--line); }
+@media (min-width: 900px) { .chat-compose { bottom: 0; } }
+.chat-compose textarea { flex: 1; resize: none; min-height: 44px; max-height: 140px; font: inherit; font-size: 16px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--text); }
+.chat-compose .btn { border-radius: 50%; width: 44px; height: 44px; padding: 0; justify-content: center; flex: none; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.pick-list { max-height: 50vh; overflow-y: auto; padding: 4px 10px; }
+.pick-list .mrow { width: 100%; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.pick-list .picked { background: var(--brand-soft); border-radius: 10px; }
+.pick-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: inline-flex; align-items: center; justify-content: center; color: var(--brand); flex: none; }
+.picked .pick-dot { border-color: var(--brand); }

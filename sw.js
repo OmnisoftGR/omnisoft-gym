@@ -1,7 +1,7 @@
 // Omnisoft Gym — service worker: εγκατάσταση ως εφαρμογή και λειτουργία χωρίς σύνδεση για το «κέλυφος».
 // Πρώτα δίκτυο (για να φαίνονται αμέσως οι ενημερώσεις), αποθήκη μόνο όταν δεν υπάρχει σύνδεση.
 // Τα δεδομένα (Supabase) δεν αποθηκεύονται ποτέ εδώ.
-const CACHE = 'gym-v24';
+const CACHE = 'gym-v25';
 const SHELL = ['./', 'index.html', 'app.js', 'styles.css', 'stickman.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -20,4 +20,25 @@ self.addEventListener('fetch', e => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req, { ignoreSearch: own }).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined))));
+});
+
+// ---------- Push ειδοποιήσεις ----------
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil((async () => {
+    await self.registration.showNotification(d.title || 'Νέο μήνυμα', {
+      body: d.body || '', tag: d.tag, renotify: !!d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+      data: { url: d.url || './' } });
+    const cs = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    cs.forEach(c => c.postMessage({ type: 'push' }));
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil((async () => {
+    const cs = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of cs) { if ('focus' in c) { await c.focus(); if ('navigate' in c) await c.navigate(url).catch(() => {}); return; } }
+    await clients.openWindow(url);
+  })());
 });

@@ -115,6 +115,9 @@ const IC = {
   timer: '<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
   wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/>',
   nfc: '<path d="M6 8.32a7.43 7.43 0 0 1 0 7.36M9.46 6.21a11.76 11.76 0 0 1 0 11.58M12.91 4.1a15.91 15.91 0 0 1 .01 15.8M16.37 2a20.16 20.16 0 0 1 0 20"/>',
   flip: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
@@ -431,10 +434,10 @@ function tabsFor(m) {
     // Καθημερινά πρώτα, μετά όσα στήνονται μία φορά. Ο απλός προπονητής βλέπει 4.
     t.push(['home', 'Σήμερα', 'home'], ['athletes', 'Μέλη', 'users'], ['classes', 'Τμήματα', 'cal']);
     if (m.is_owner) t.push(['subs', 'Ταμείο', 'wallet'], ['plans', 'Πακέτα', 'tag']);
-    t.push(['library', 'Βιβλιοθήκη', 'dumbbell']);
+    t.push(['library', 'Βιβλιοθήκη', 'dumbbell'], ['messages', 'Μηνύματα', 'chat']);
   }
   if (m && m.is_athlete && active) {
-    if (!isStaff(m)) t.push(['me', 'Αρχική', 'home'], ['card', 'Συνδρομή', 'wallet'], ['progress', 'Ιστορικό', 'clock'], ['profile', 'Προφίλ', 'user']);
+    if (!isStaff(m)) t.push(['me', 'Αρχική', 'home'], ['card', 'Συνδρομή', 'wallet'], ['progress', 'Ιστορικό', 'clock'], ['messages', 'Μηνύματα', 'chat'], ['profile', 'Προφίλ', 'user']);
   }
   if (m && m.is_owner && active) t.push(['settings', 'Ρυθμίσεις', 'cog']);
   if (st.isAdmin) t.push(['admin', 'Διαχείριση', 'shield']);
@@ -453,16 +456,16 @@ function shell() {
         `<option value="${x.member_id}" ${x.member_id === m?.member_id ? 'selected' : ''}>${esc(x.gym_name)}</option>`).join('')}</select>` : ''}
       ${isStaff(m) && m.is_athlete && m.gym_status === 'active' ? `<button class="icon-btn" id="meBtn" title="Η προπόνησή μου" aria-label="Η προπόνησή μου">${icon('user')}</button>` : ''}
       <button class="icon-btn" id="logout" title="Αποσύνδεση" aria-label="Αποσύνδεση">${icon('logout')}</button></header>
-    <nav class="tabs">${tabs.map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i, 'sm')}${l}</a>`).join('')}</nav>
+    <nav class="tabs">${tabs.map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i, 'sm')}${l}${k === 'messages' || k === 'admin' ? `<b class="nbadge" data-badge="${k}" hidden></b>` : ''}</a>`).join('')}</nav>
     <main id="view"></main>
-    <nav class="bottomnav ${tabs.length > 5 ? 'scroll' : ''}">${tabs.map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>`;
+    <nav class="bottomnav ${tabs.length > 5 ? 'scroll' : ''}">${tabs.map(([k, l, i]) => `<a href="#/${k}" data-k="${k}">${icon(i)}<span>${l}</span>${k === 'messages' || k === 'admin' ? `<b class="nbadge" data-badge="${k}" hidden></b>` : ''}</a>`).join('')}</nav>`;
   $('#logout').onclick = () => confirmSheet('Αποσύνδεση', 'Θέλετε να αποσυνδεθείτε;', 'Αποσύνδεση', () => sb.auth.signOut());
   const gs = $('#gymSel');
   if (gs) gs.onchange = () => { store.set('gym_member', gs.value); st.cur = st.memberships.find(x => x.member_id === gs.value); shell(); route(); };
   const mb = $('#meBtn');
   if (mb) mb.onclick = () => sheet('Εγώ ως αθλητής', [['today', 'Η προπόνησή μου', 'play'], ['card', 'Η συνδρομή μου', 'wallet']].map(([k, l, i]) =>
     `<a class="card tap list-item" style="text-decoration:none;color:inherit" href="#/${k}" data-close>${icon(i)}<b>${l}</b></a>`).join(''));
-  installHint();
+  installHint(); startUnread();
 }
 
 // ---------- «Βάλε την εφαρμογή στην αρχική οθόνη» (PWA) ----------
@@ -2754,15 +2757,333 @@ routes.card = async view => {
 const billRule = b => `${money(b.min_fee || 0)} πάγιο${b.included ? ` με ${b.included} αθλητές` : ''} + ${money(b.per_athlete || 0)} ανά ${b.included ? 'επιπλέον ' : ''}ενεργό αθλητή${+b.cap > 0 ? `, έως ${money(b.cap)}` : ''}.`;
 const PLAN = { trial: ['b-info', 'Δοκιμαστικό'], basic: ['b-brand', 'Με χρέωση'], pro: ['b-brand', 'Pro'], free: ['b-ok', 'Δωρεάν'] };
 const GSTAT = { pending: ['b-warn', 'Σε αναμονή'], active: ['b-ok', 'Ενεργό'], suspended: ['b-bad', 'Σε αναστολή'] };
+// =====================================================================
+// Μηνύματα: συνομιλίες αθλητή ↔ γυμναστηρίου, ανακοινώσεις, υποστήριξη (ιδιοκτήτες ↔ Omnisoft)
+// =====================================================================
+const timeAgo = iso => { if (!iso) return ''; const d = new Date(iso), now = new Date(), diff = (now - d) / 60000;
+  if (diff < 1) return 'τώρα'; if (diff < 60) return Math.floor(diff) + "'";
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
+  if (diff < 7 * 1440) return DAYS[d.getDay()] + ' ' + d.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
+  return fmtDate(iso.slice(0, 10)); };
+const pushNotify = b => { try { sb.functions.invoke('push', { body: b }).catch(() => {}); } catch {} };
+const KIND = { idea: ['b-info', 'Πρόταση'], problem: ['b-bad', 'Πρόβλημα'], question: ['b-muted', 'Ερώτηση'] };
+
+// Αδιάβαστα → σήματα στο μενού και στο εικονίδιο της εφαρμογής
+let unreadTimer = null;
+async function refreshUnread() {
+  if (!st.user) return;
+  try {
+    const u = await q(sb.rpc('unread_counts', { p_gym: st.cur?.gym_id || null }));
+    const msgs = (u.threads || 0) + (u.announcements || 0) + (u.support || 0), adm = u.admin_support || 0;
+    st.unread = u;
+    $$('[data-badge="messages"]').forEach(b => { b.textContent = msgs > 99 ? '99+' : msgs; b.hidden = !msgs; });
+    $$('[data-badge="admin"]').forEach(b => { b.textContent = adm; b.hidden = !adm; });
+    if ('setAppBadge' in navigator) (msgs + adm ? navigator.setAppBadge(msgs + adm) : navigator.clearAppBadge()).catch?.(() => {});
+  } catch {}
+}
+function startUnread() {
+  refreshUnread();
+  if (!unreadTimer) {
+    unreadTimer = setInterval(refreshUnread, 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshUnread(); });
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'push') { refreshUnread(); if (location.hash.startsWith('#/messages')) route(); } });
+  }
+}
+
+// ---------- Push ειδοποιήσεις ----------
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!window.APP_CONFIG?.vapidPublicKey;
+const b64ToU8 = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
+async function pushState() {
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg && await reg.pushManager.getSubscription();
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+async function enablePush() {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('Δεν δόθηκε άδεια για ειδοποιήσεις', true); return false; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(window.APP_CONFIG.vapidPublicKey) });
+    const j = sub.toJSON();
+    await q(sb.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 200) }));
+    toast('Οι ειδοποιήσεις ενεργοποιήθηκαν'); return true;
+  } catch (e) { toast('Δεν ενεργοποιήθηκαν οι ειδοποιήσεις', true); return false; }
+}
+// Κάθε φορά που ανοίγει η εφαρμογή: αν υπάρχει άδεια, ανανεώνουμε τη συνδρομή της συσκευής για τον τρέχοντα χρήστη
+async function syncPush() {
+  try { if ((await pushState()) !== 'on') return; const reg = await navigator.serviceWorker.ready, j = (await reg.pushManager.getSubscription()).toJSON();
+    await sb.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 200) }); } catch {}
+}
+async function pushBanner(el) {
+  const s = await pushState();
+  if (s === 'on') { el.innerHTML = ''; return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  el.innerHTML = `<div class="card push-card row nowrap">${icon('bell')}<div class="grow small">${
+    s === 'denied' ? 'Οι ειδοποιήσεις είναι μπλοκαρισμένες. Επιτρέψτε τες από τις ρυθμίσεις του κινητού για αυτή την εφαρμογή.' :
+    s === 'unsupported' ? (ios && !standalone ? 'Για ειδοποιήσεις στο iPhone, βάλτε πρώτα την εφαρμογή στην αρχική οθόνη (Κοινοποίηση → Προσθήκη στην οθόνη Αφετηρίας).' : 'Αυτή η συσκευή δεν υποστηρίζει ειδοποιήσεις.') :
+    '<b>Ειδοποιήσεις στο κινητό</b><br>Μάθετε αμέσως για νέα μηνύματα και ανακοινώσεις.'}</div>
+    ${s === 'off' ? '<button class="btn small" id="pushOn">Ενεργοποίηση</button>' : ''}</div>`;
+  const b = $('#pushOn', el); if (b) b.onclick = async () => { b.disabled = true; if (await enablePush()) el.innerHTML = ''; else b.disabled = false; };
+}
+
+// ---------- Κοινό παράθυρο συνομιλίας ----------
+async function chatView(view, o) {
+  view.innerHTML = `<div class="chat-head row nowrap"><a class="icon-btn" href="${o.back}" aria-label="Πίσω">${icon('left')}</a>
+      <div class="grow" style="min-width:0"><b class="ellipsis">${esc(o.title)}</b>${o.sub ? `<div class="tiny muted ellipsis">${o.sub}</div>` : ''}</div>${o.actions || ''}</div>
+    <div class="chat-list" id="chatList"><div class="empty">Φόρτωση…</div></div>
+    ${o.canSend === false ? '' : `<form class="chat-compose" id="chatForm"><textarea name="b" rows="1" maxlength="4000" placeholder="${esc(o.placeholder || 'Γράψτε μήνυμα…')}" required></textarea>
+      <button class="btn" aria-label="Αποστολή">${icon('send')}</button></form>`}`;
+  let last = '';
+  const draw = async () => {
+    const rows = await o.load();
+    const sig = rows.map(r => r.id).join(); if (sig === last) return; last = sig;
+    const list = $('#chatList'); if (!list) return;
+    list.innerHTML = rows.length ? rows.map((r, i) => {
+      const day = r.created_at.slice(0, 10), newDay = !i || rows[i - 1].created_at.slice(0, 10) !== day;
+      return `${newDay ? `<div class="chat-day">${fmtDateDay(day)}</div>` : ''}<div class="bubble ${r.mine ? 'me' : ''}">
+        ${!r.mine && r.who ? `<div class="who">${esc(r.who)}</div>` : ''}<div class="txt">${esc(r.body)}</div>
+        <div class="when">${new Date(r.created_at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })}</div></div>`; }).join('')
+      : `<div class="empty">${esc(o.empty || 'Κανένα μήνυμα ακόμα')}</div>`;
+    list.scrollTop = list.scrollHeight; window.scrollTo(0, document.body.scrollHeight);
+    o.markRead && o.markRead().then(refreshUnread).catch(() => {});
+  };
+  await draw();
+  st.timers.push(setInterval(() => { if (document.visibilityState === 'visible') draw().catch(() => {}); }, 15000));
+  const f = $('#chatForm');
+  if (f) {
+    const ta = $('textarea', f); ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
+    ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !/android|iphone|ipad/i.test(navigator.userAgent)) { e.preventDefault(); f.requestSubmit(); } };
+    f.onsubmit = async e => { e.preventDefault(); const body = ta.value.trim(); if (!body) return; const btn = $('button', f); btn.disabled = true;
+      try { await o.send(body); ta.value = ''; ta.style.height = 'auto'; last = ''; await draw(); } catch {} finally { btn.disabled = false; ta.focus(); } };
+  }
+}
+
+// ---------- Η καρτέλα «Μηνύματα» ----------
+routes.messages = async (view, arg = '') => {
+  const g = st.cur.gym_id, staff = isStaff(st.cur), owner = st.cur.is_owner;
+  // Νήμα / αίτημα υποστήριξης
+  if (arg.startsWith('thread-') || arg.startsWith('with-')) return msgThread(view, arg);
+  if (arg.startsWith('ticket-')) return supportThread(view, arg.slice(7), '#/messages/support');
+  const segs = staff ? [['chats', 'Συνομιλίες'], ['ann', 'Ανακοινώσεις'], ...(owner ? [['support', 'Υποστήριξη']] : [])]
+                     : [['chat', 'Με το γυμναστήριο'], ['ann', 'Ανακοινώσεις']];
+  const u = st.unread || {};
+  let sub = segs.some(s => s[0] === arg) ? arg : (staff ? segs[0][0] : (u.threads ? 'chat' : 'ann'));
+  if (!staff && sub === 'chat') return msgThread(view, 'mine', true);
+  const cnt = { chats: u.threads, ann: u.announcements, support: u.support, chat: u.threads };
+  view.innerHTML = `<div class="head-row"><h1>Μηνύματα</h1>${staff && sub === 'ann' ? `<button class="btn small" id="newAnn">${icon('plus', 'sm')}Ανακοίνωση</button>` :
+      staff && sub === 'chats' ? `<button class="btn small" id="newChat">${icon('plus', 'sm')}Μήνυμα</button>` :
+      sub === 'support' ? `<button class="btn small" id="newTk">${icon('plus', 'sm')}Νέο αίτημα</button>` : ''}</div>
+    <div id="pushBox"></div>
+    <div class="seg">${segs.map(([k, l]) => `<button data-ms="${k}" class="${k === sub ? 'active' : ''}">${l}${cnt[k] ? ` <span class="nbadge inline">${cnt[k]}</span>` : ''}</button>`).join('')}</div>
+    <div id="mc"></div>`;
+  pushBanner($('#pushBox'));
+  $$('[data-ms]', view).forEach(b => b.onclick = () => location.hash = '#/messages/' + b.dataset.ms);
+  const el = $('#mc');
+  if (sub === 'chats') return msgInbox(el);
+  if (sub === 'ann') return msgAnnouncements(el, staff);
+  if (sub === 'support') return supportList(el, '#/messages/ticket-');
+};
+
+// Λίστα συνομιλιών (προσωπικό)
+async function msgInbox(el) {
+  const g = st.cur.gym_id, me = st.cur.member_id;
+  const [threads, unread] = await Promise.all([
+    q(sb.from('gym_threads').select('id, member_id, last_at, last_body, gym_members!inner(full_name)').eq('gym_id', g).order('last_at', { ascending: false }).limit(200)),
+    q(sb.from('msg_inbox').select('message_id, gym_messages!inner(thread_id)').eq('member_id', me).is('read_at', null).not('gym_messages.thread_id', 'is', null))]);
+  const U = {}; unread.forEach(r => { const t = r.gym_messages?.thread_id; if (t) U[t] = (U[t] || 0) + 1; });
+  let search = '';
+  el.innerHTML = `${threads.length > 6 ? `<div class="search">${icon('search', 'sm')}<input id="tq" placeholder="Αναζήτηση μέλους"></div>` : ''}<div class="card rows" id="tl"></div>`;
+  const draw = () => {
+    const list = threads.filter(t => !search || t.gym_members.full_name.toLowerCase().includes(search));
+    $('#tl').innerHTML = list.map(t => `<a class="mrow tap" href="#/messages/thread-${t.id}" style="text-decoration:none;color:inherit">${avatar(t.gym_members.full_name, 'sm')}
+      <div class="grow" style="min-width:0"><div class="row between nowrap"><b class="ellipsis">${esc(t.gym_members.full_name)}</b><span class="tiny muted">${timeAgo(t.last_at)}</span></div>
+      <div class="small ${U[t.id] ? '' : 'muted'} ellipsis">${U[t.id] ? '<b>' : ''}${esc(t.last_body || '')}${U[t.id] ? '</b>' : ''}</div></div>
+      ${U[t.id] ? `<span class="nbadge inline">${U[t.id]}</span>` : ''}</a>`).join('')
+      || `<div class="empty">Καμία συνομιλία ακόμα.<br><span class="small">Όταν ένας αθλητής στείλει μήνυμα, εμφανίζεται εδώ. Μπορείτε και να γράψετε εσείς σε κάποιον με «Μήνυμα».</span></div>`;
+  };
+  draw();
+  if ($('#tq')) $('#tq').oninput = e => { search = e.target.value.trim().toLowerCase(); draw(); };
+  $('#newChat').onclick = () => pickMembers('Μήνυμα σε…', false, ids => { if (ids[0]) location.hash = '#/messages/with-' + ids[0]; });
+}
+
+// Επιλογή μελών (ένα ή πολλά)
+async function pickMembers(title, multi, done, preset = []) {
+  const ms = await q(sb.from('gym_members').select('id, full_name, is_athlete, is_coach, is_owner').eq('gym_id', st.cur.gym_id).eq('status', 'active').neq('id', st.cur.member_id).order('full_name'));
+  const sel = new Set(preset);
+  sheet(title, `<div class="search">${icon('search', 'sm')}<input id="pmq" placeholder="Αναζήτηση"></div>
+    <div class="card rows pick-list" id="pml"></div>${multi ? '<button class="btn block" id="pmOk">Επιλογή</button>' : ''}`, (el, close) => {
+    let s = '';
+    const draw = () => { $('#pml', el).innerHTML = ms.filter(m => !s || m.full_name.toLowerCase().includes(s)).map(m => `<button type="button" class="mrow tap ${sel.has(m.id) ? 'picked' : ''}" data-pm="${m.id}">
+        ${avatar(m.full_name, 'sm')}<div class="grow" style="text-align:left"><b>${esc(m.full_name)}</b><div class="tiny muted">${m.is_owner ? 'Ιδιοκτήτης' : m.is_coach ? 'Προπονητής' : 'Αθλητής'}</div></div>
+        ${multi ? `<span class="pick-dot">${sel.has(m.id) ? icon('check', 'sm') : ''}</span>` : ''}</button>`).join('') || '<div class="empty">Κανένα μέλος</div>';
+      $$('[data-pm]', el).forEach(b => b.onclick = () => { const id = b.dataset.pm;
+        if (!multi) { close(); return done([id]); } sel.has(id) ? sel.delete(id) : sel.add(id); draw(); $('#pmOk', el).textContent = `Επιλογή (${sel.size})`; }); };
+    draw(); $('#pmq', el).oninput = e => { s = e.target.value.trim().toLowerCase(); draw(); };
+    if (multi) $('#pmOk', el).onclick = () => { close(); done([...sel]); };
+  });
+}
+
+// Συνομιλία (αθλητής: η δική του · προσωπικό: με ένα μέλος)
+async function msgThread(view, arg, isMine) {
+  const g = st.cur.gym_id, me = st.cur.member_id, staff = isStaff(st.cur);
+  let threadId = null, memberId = null, title = st.cur.gym_name, sub = '';
+  if (arg.startsWith('thread-')) {
+    threadId = arg.slice(7);
+    const t = (await q(sb.from('gym_threads').select('id, member_id, gym_members!inner(full_name)').eq('id', threadId)))[0];
+    if (!t) { location.hash = '#/messages'; return; }
+    memberId = t.member_id;
+    if (staff && memberId !== me) { title = t.gym_members.full_name; sub = `<a href="#/athlete/${memberId}">Καρτέλα μέλους</a>`; }
+  } else if (arg.startsWith('with-')) {
+    memberId = arg.slice(5);
+    const [m] = await q(sb.from('gym_members').select('id, full_name').eq('id', memberId));
+    if (!m) { location.hash = '#/messages'; return; }
+    title = m.full_name; sub = `<a href="#/athlete/${memberId}">Καρτέλα μέλους</a>`;
+    const t = (await q(sb.from('gym_threads').select('id').eq('gym_id', g).eq('member_id', memberId)))[0];
+    threadId = t?.id || null;
+  } else {   // ο αθλητής
+    memberId = me; sub = 'Το βλέπουν ο ιδιοκτήτης και οι προπονητές';
+    const t = (await q(sb.from('gym_threads').select('id').eq('gym_id', g).eq('member_id', me)))[0];
+    threadId = t?.id || null;
+  }
+  const toMember = staff && memberId !== me;
+  await chatView(view, {
+    title, sub, back: isMine ? '#/messages/ann' : '#/messages',
+    actions: isMine ? `<a class="btn secondary small" href="#/messages/ann">Ανακοινώσεις${st.unread?.announcements ? ` <span class="nbadge inline">${st.unread.announcements}</span>` : ''}</a>` : '',
+    placeholder: toMember ? 'Μήνυμα προς ' + title : 'Γράψτε στο γυμναστήριο (π.χ. τραυματισμός, πάγωμα, ερώτηση)…',
+    empty: toMember ? 'Ξεκινήστε τη συνομιλία' : 'Στείλτε μήνυμα στο γυμναστήριο. Θα το δουν ο ιδιοκτήτης και οι προπονητές.',
+    load: async () => threadId ? (await q(sb.from('gym_messages').select('id, body, created_at, sender_member, sender_name, from_staff').eq('thread_id', threadId).order('created_at').limit(300)))
+      .map(r => ({ ...r, mine: toMember ? r.from_staff : r.sender_member === me, who: toMember ? (r.from_staff ? r.sender_name : '') : (r.from_staff ? r.sender_name : '') })) : [],
+    send: async body => { const r = await q(sb.rpc('send_thread_message', { p_gym: g, p_body: body, p_member: toMember ? memberId : null }));
+      threadId = r.thread_id; pushNotify({ message_id: r.message_id }); },
+    markRead: () => threadId ? sb.rpc('mark_read', { p_gym: g, p_thread: threadId }) : Promise.resolve()
+  });
+}
+
+// Ανακοινώσεις (προσωπικό: στέλνει και βλέπει όλες · αθλητής: όσες του ήρθαν)
+async function msgAnnouncements(el, staff) {
+  const g = st.cur.gym_id, me = st.cur.member_id;
+  if (!staff) {
+    const rows = await q(sb.from('msg_inbox').select('read_at, gym_messages!inner(id, title, body, sender_name, created_at, thread_id)').eq('member_id', me)
+      .is('gym_messages.thread_id', null).limit(200));
+    rows.sort((a, b) => b.gym_messages.created_at.localeCompare(a.gym_messages.created_at));
+    el.innerHTML = `<a class="card tap list-item" href="#/messages/chat" style="text-decoration:none;color:inherit"><div class="logo" style="background:var(--brand-soft);color:var(--brand)">${icon('chat')}</div>
+        <div class="grow"><b>Μήνυμα στο γυμναστήριο</b><div class="small muted">Τραυματισμός, πάγωμα συνδρομής, ερώτηση…</div></div>${st.unread?.threads ? `<span class="nbadge inline">${st.unread.threads}</span>` : icon('right', 'sm')}</a>
+      ${rows.map(r => annCard(r.gym_messages, !r.read_at)).join('') || '<div class="card empty">Καμία ανακοίνωση ακόμα</div>'}`;
+    if (rows.some(r => !r.read_at)) sb.rpc('mark_read', { p_gym: g, p_announcements: true }).then(refreshUnread);
+    return;
+  }
+  const [rows, stats] = await Promise.all([
+    q(sb.from('gym_messages').select('id, title, body, sender_name, created_at, audience').eq('gym_id', g).is('thread_id', null).order('created_at', { ascending: false }).limit(100)),
+    q(sb.from('msg_inbox').select('message_id, read_at, gym_messages!inner(gym_id, thread_id)').eq('gym_messages.gym_id', g).is('gym_messages.thread_id', null).limit(5000))]);
+  const S = {}; stats.forEach(s => { const x = S[s.message_id] || (S[s.message_id] = [0, 0]); x[0]++; if (s.read_at) x[1]++; });
+  el.innerHTML = rows.map(m => annCard(m, false, S[m.id])).join('') || `<div class="card empty">Καμία ανακοίνωση ακόμα.<br><span class="small">Ενημερώστε όλους τους αθλητές, όσους έχουν κλείσει ένα τμήμα ή συγκεκριμένα μέλη (π.χ. ακύρωση μαθήματος, αλλαγή ωραρίου, tips).</span></div>`;
+  $('#newAnn').onclick = () => announceSheet();
+}
+function annCard(m, unread, stat) {
+  return `<div class="card ann ${unread ? 'unread' : ''}"><div class="row between nowrap"><b>${esc(m.title || 'Ανακοίνωση')}</b><span class="tiny muted">${timeAgo(m.created_at)}</span></div>
+    <div class="txt">${esc(m.body)}</div><div class="tiny muted" style="margin-top:6px">${esc(m.sender_name || '')}${m.audience ? ' · προς ' + esc(m.audience) : ''}${stat ? ` · διαβάστηκε ${stat[1]}/${stat[0]}` : ''}</div></div>`;
+}
+async function announceSheet(preset = {}) {
+  const g = st.cur.gym_id;
+  const sess = (await q(sb.rpc('sessions_for', { p_gym: g, p_from: todayISO(), p_to: addDays(todayISO(), 7) }))).filter(s => new Date(s.ends_at || s.starts_at) > new Date() && s.booked > 0);
+  let target = preset.session ? 'session' : 'athletes', session = preset.session || null, members = [];
+  sheet('Νέα ανακοίνωση', `<div class="field"><label>Προς</label><div class="chips wrap" id="anT">
+      ${[['athletes', 'Όλοι οι αθλητές'], ['all', 'Όλα τα μέλη'], ['session', 'Τμήμα'], ['members', 'Επιλεγμένα μέλη']].map(([k, l]) => `<button type="button" class="chip ${k === target ? 'active' : ''}" data-t="${k}">${l}</button>`).join('')}</div></div>
+    <div id="anX"></div>
+    <div class="field"><label>Τίτλος (προαιρετικά)</label><input id="anTi" maxlength="120" placeholder="π.χ. Αλλαγή ωραρίου" value="${esc(preset.title || '')}"></div>
+    <div class="field"><label>Μήνυμα</label><textarea id="anB" rows="4" maxlength="4000" placeholder="Γράψτε την ενημέρωση…">${esc(preset.body || '')}</textarea></div>
+    <button class="btn block" id="anGo">${icon('send', 'sm')}Αποστολή</button>
+    <p class="tiny muted center" style="margin:6px 0 0">Οι παραλήπτες τη βλέπουν στα Μηνύματα και, αν έχουν ενεργοποιήσει ειδοποιήσεις, στο κινητό τους.</p>`, (el, close) => {
+    const drawX = () => {
+      const x = $('#anX', el);
+      if (target === 'session') x.innerHTML = sess.length ? `<div class="field"><label>Ώρα τμήματος (επόμενες 7 ημέρες, με κρατήσεις)</label><select id="anS">${sess.map(s =>
+          `<option value="${s.session_id}" ${s.session_id === session ? 'selected' : ''}>${esc(s.name)} · ${fmtDateDay(public_day(s.starts_at))} ${new Date(s.starts_at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })} · ${s.booked} κρατήσεις</option>`).join('')}</select></div>`
+        : '<p class="small muted">Δεν υπάρχουν ώρες με κρατήσεις τις επόμενες 7 ημέρες.</p>';
+      else if (target === 'members') x.innerHTML = `<div class="field"><button type="button" class="btn secondary block" id="anM">${members.length ? `Επιλεγμένα: ${members.length}` : 'Επιλογή μελών'}</button></div>`;
+      else x.innerHTML = '';
+      const s = $('#anS', el); if (s) { session = s.value; s.onchange = () => session = s.value; }
+      const mb = $('#anM', el); if (mb) mb.onclick = () => pickMembers('Παραλήπτες', true, ids => { members = ids; drawX(); }, members);
+    };
+    drawX();
+    $$('[data-t]', el).forEach(b => b.onclick = () => { target = b.dataset.t; $$('[data-t]', el).forEach(c => c.classList.toggle('active', c === b)); drawX(); });
+    $('#anGo', el).onclick = async () => {
+      const body = $('#anB', el).value.trim(); if (!body) return toast('Γράψτε το μήνυμα', true);
+      if (target === 'session' && !session) return toast('Διαλέξτε ώρα', true);
+      if (target === 'members' && !members.length) return toast('Διαλέξτε μέλη', true);
+      const btn = $('#anGo', el); btn.disabled = true;
+      try { const r = await q(sb.rpc('send_announcement', { p_gym: st.cur.gym_id, p_body: body, p_title: $('#anTi', el).value.trim() || null,
+          p_target: target, p_session: target === 'session' ? session : null, p_members: target === 'members' ? members : null }));
+        pushNotify({ message_id: r.message_id }); close(); toast(`Στάλθηκε σε ${r.recipients} ${r.recipients === 1 ? 'μέλος' : 'μέλη'}`);
+        if (location.hash === '#/messages/ann') route(); else location.hash = '#/messages/ann';
+      } catch { btn.disabled = false; }
+    };
+  });
+}
+const public_day = iso => { const d = new Date(iso); return isoOf(d); };
+
+// ---------- Υποστήριξη (ιδιοκτήτης ↔ Omnisoft) ----------
+async function supportList(el, hrefPrefix, adminMode) {
+  let q0 = sb.from('support_threads').select('id, gym_id, kind, subject, status, last_at, last_body, admin_unread, owner_unread, gyms(name)').order('last_at', { ascending: false }).limit(300);
+  if (!adminMode) q0 = q0.eq('gym_id', st.cur.gym_id);
+  const rows = await q(q0);
+  let flt = 'open';
+  el.innerHTML = `${adminMode ? '' : '<p class="small muted" style="margin-top:0">Προτάσεις, προβλήματα ή ερωτήσεις για την εφαρμογή. Απαντά η ομάδα της Omnisoft.</p>'}
+    <div class="chips" id="sf"><button class="chip active" data-f="open">Ανοιχτά</button><button class="chip" data-f="closed">Κλειστά</button><button class="chip" data-f="all">Όλα</button></div><div class="card rows" id="sl"></div>`;
+  const draw = () => {
+    const list = rows.filter(r => flt === 'all' || r.status === flt);
+    $('#sl').innerHTML = list.map(r => { const un = adminMode ? r.admin_unread : r.owner_unread;
+      return `<a class="mrow tap" href="${hrefPrefix}${r.id}" style="text-decoration:none;color:inherit"><div class="grow" style="min-width:0">
+        <div class="row between nowrap"><b class="ellipsis">${un ? '● ' : ''}${esc(r.subject)}</b><span class="tiny muted">${timeAgo(r.last_at)}</span></div>
+        <div class="row nowrap" style="gap:6px;margin-top:2px"><span class="badge ${KIND[r.kind][0]}">${KIND[r.kind][1]}</span>${adminMode ? `<span class="tiny muted ellipsis">${esc(r.gyms?.name || '')}</span>` : ''}
+          ${r.status === 'closed' ? '<span class="badge b-ok">Κλειστό</span>' : ''}</div>
+        <div class="small muted ellipsis">${esc(r.last_body || '')}</div></div></a>`; }).join('') || '<div class="empty">Κανένα αίτημα</div>';
+  };
+  draw();
+  $$('[data-f]', el).forEach(c => c.onclick = () => { flt = c.dataset.f; $$('[data-f]', el).forEach(x => x.classList.toggle('active', x === c)); draw(); });
+  const nb = $('#newTk'); if (nb && !adminMode) nb.onclick = () => sheet('Νέο αίτημα υποστήριξης', `<div class="field"><label>Είδος</label><div class="chips" id="tkK">
+      ${Object.entries(KIND).map(([k, [, l]], i) => `<button type="button" class="chip ${i === 1 ? 'active' : ''}" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <div class="field"><label>Θέμα</label><input id="tkS" maxlength="200" placeholder="Σύντομα, τι αφορά"></div>
+    <div class="field"><label>Περιγραφή</label><textarea id="tkB" rows="5" maxlength="4000" placeholder="Περιγράψτε τι θέλετε ή τι συνέβη (σε ποια οθόνη, τι πατήσατε)…"></textarea></div>
+    <button class="btn block" id="tkGo">${icon('send', 'sm')}Αποστολή</button>`, (e2, close) => {
+    let kind = 'problem';
+    $$('[data-k]', e2).forEach(c => c.onclick = () => { kind = c.dataset.k; $$('[data-k]', e2).forEach(x => x.classList.toggle('active', x === c)); });
+    $('#tkGo', e2).onclick = async () => { const s = $('#tkS', e2).value.trim(), b = $('#tkB', e2).value.trim();
+      if (!s || !b) return toast('Συμπληρώστε θέμα και περιγραφή', true);
+      try { const r = await q(sb.rpc('support_new', { p_gym: st.cur.gym_id, p_kind: kind, p_subject: s, p_body: b }));
+        pushNotify({ support_message_id: r.message_id }); close(); toast('Το αίτημα στάλθηκε'); location.hash = '#/messages/ticket-' + r.thread_id; } catch {} };
+  });
+}
+async function supportThread(view, id, back, adminMode) {
+  const [t] = await q(sb.from('support_threads').select('id, kind, subject, status, gyms(name)').eq('id', id));
+  if (!t) { location.hash = back; return; }
+  await chatView(view, {
+    title: t.subject, sub: `${KIND[t.kind][1]}${adminMode ? ' · ' + esc(t.gyms?.name || '') : ''} · ${t.status === 'open' ? 'Ανοιχτό' : 'Κλειστό'}`, back,
+    actions: `<button class="btn secondary small" id="tkSt">${t.status === 'open' ? 'Κλείσιμο' : 'Άνοιγμα'}</button>`,
+    placeholder: adminMode ? 'Απάντηση προς το γυμναστήριο…' : 'Γράψτε μήνυμα…',
+    load: async () => (await q(sb.from('support_messages').select('id, body, created_at, sender_name, from_admin').eq('thread_id', id).order('created_at')))
+      .map(r => ({ ...r, mine: adminMode ? r.from_admin : !r.from_admin, who: r.sender_name })),
+    send: async body => { const r = await q(sb.rpc('support_reply', { p_thread: id, p_body: body })); pushNotify({ support_message_id: r.message_id }); },
+    markRead: () => sb.rpc('support_update', { p_thread: id, p_read: true })
+  });
+  $('#tkSt').onclick = async () => { await q(sb.rpc('support_update', { p_thread: id, p_status: t.status === 'open' ? 'closed' : 'open' })); toast('Ενημερώθηκε'); route(); };
+}
+
 routes.admin = async (view, sub) => {
   sub = sub || 'gyms';
+  if (sub.startsWith('support-')) return supportThread(view, sub.slice(8), '#/admin/support', true);
+  const au = st.unread?.admin_support || 0;
   view.innerHTML = `<h1>Διαχείριση</h1>
-    <div class="seg">${[['gyms', 'Γυμναστήρια'], ['billing', 'Χρεώσεις'], ['library', 'Ασκήσεις'], ['platform', 'Ρυθμίσεις'], ['admins', 'Admins']].map(([k, l]) =>
-      `<button data-s="${k}" class="${k === sub ? 'active' : ''}">${l}</button>`).join('')}</div><div id="ac"></div>`;
+    <div class="seg">${[['gyms', 'Γυμναστήρια'], ['billing', 'Χρεώσεις'], ['support', 'Υποστήριξη'], ['library', 'Ασκήσεις'], ['platform', 'Ρυθμίσεις'], ['admins', 'Admins']].map(([k, l]) =>
+      `<button data-s="${k}" class="${k === sub ? 'active' : ''}">${l}${k === 'support' && au ? ` <span class="nbadge inline">${au}</span>` : ''}</button>`).join('')}</div><div id="ac"></div>`;
   $$('[data-s]', view).forEach(b => b.onclick = () => location.hash = '#/admin/' + b.dataset.s);
   await ADMIN[sub]($('#ac'));
 };
 const ADMIN = {
+  async support(el) { await supportList(el, '#/admin/support-', true); },
   async billing(el) {
     let ref = todayISO();
     const load = async () => {
@@ -2996,7 +3317,7 @@ async function start() {
   if (!st.user) return renderAuth();
   try { await loadMe(); } catch { return; }
   if (!(await privacyAccepted())) return renderPrivacy();
-  syncDisplayName();
+  syncDisplayName(); syncPush();
   const join = store.get('join_code');
   if (join) {
     store.del('join_code');
