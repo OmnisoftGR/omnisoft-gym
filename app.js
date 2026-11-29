@@ -21,6 +21,8 @@ const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const todayISO = () => isoOf(new Date());
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d); };
 // Όλες οι ημερομηνίες σε μορφή ηη/μμ/εεεε
+const addMonths = (iso, n) => { const d = new Date(iso + 'T12:00:00'); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return isoOf(d); };
 const fmtDate = v => { if (!v) return '–'; const s = String(v).slice(0, 10).split('-'); return `${s[2]}/${s[1]}/${s[0]}`; };
 const DAYS = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
 const MONTHS = ['Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος','Ιούλιος','Αύγουστος','Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος'];
@@ -197,6 +199,7 @@ function renderAuth(mode = 'login') {
     </div>
     ${mode === 'signup' ? `<p class="muted small">Αθλητές και προπονητές: χρησιμοποιήστε το email που έχει δηλώσει το γυμναστήριό σας.
        Ιδιοκτήτες: μετά την εγγραφή δηλώνετε το γυμναστήριό σας.</p>` : ''}
+    <p class="tiny muted center" style="margin-top:14px"><a href="privacy.html" target="_blank" rel="noopener">Πολιτική απορρήτου</a></p>
   </form></div>`;
   $$('[data-mode]').forEach(b => b.onclick = () => renderAuth(b.dataset.mode));
   $('#authForm').onsubmit = async e => {
@@ -221,8 +224,6 @@ async function loadMe() {
     q(sb.from('exercise_library').select('code, motion'))
   ]);
   st.memberships = ms; st.isAdmin = adm.length > 0;
-  try { const tones = await q(sb.from('gyms').select('id, tone')); const T = Object.fromEntries(tones.map(t => [t.id, t.tone]));
-    ms.forEach(m => m.tone = T[m.gym_id] || 'formal'); } catch {}
   Stickman.setMap(Object.fromEntries(lib.map(l => [l.code, l.motion])));
   const saved = store.get('gym_member');
   st.cur = ms.find(m => m.member_id === saved) || ms.find(m => m.gym_status === 'active') || ms[0] || null;
@@ -256,39 +257,6 @@ function renderPending() {
     <button class="btn secondary block" id="logout">Αποσύνδεση</button></div></div>`;
   $('#logout').onclick = () => sb.auth.signOut();
 }
-
-// ---------- Ύφος λεκτικών ανά γυμναστήριο (το ορίζει η διαχείριση) ----------
-// Σοβαρό: τα κείμενα όπως είναι. Τσαχπινιάρικο: αλλάζουν λέξεις/φράσεις στην οθόνη (όχι τα δεδομένα).
-const TONE = (() => {
-  const EXACT = {   // ολόκληρο κείμενο κουμπιού/τίτλου
-    'Αθλητές': 'Θηρία', 'Αθλητής': 'Θηρίο', 'Νέος': 'Νέο θηρίο', 'Παρουσίες': 'Ποιος ήρθε', 'Τμήματα': 'Μαθήματα',
-    'Κρατήσεις': 'Κλείσε θέση', 'Προπόνηση': 'Ξύλο', 'Η προπόνησή μου': 'Το ξύλο μου', 'Πρόοδος': 'Τα κέρδη μου',
-    'Ιστορικό': 'Τα πεπραγμένα', 'Θέλουν προσοχή': 'Το \'χουν ρίξει', 'θέλουν προσοχή': 'το \'χουν ρίξει', 'προπονήθηκαν σήμερα': 'έφαγαν ξύλο σήμερα', 'Δυσκολεύεται': 'Ζορίζεται', 'Στασιμότητα': 'Κόλλησε',
-    'Έτοιμος για αύξηση': 'Θέλει κι άλλα κιλά', 'Μπράβο!': 'Θηρίο! 🔥', 'Τέλος': 'Φτάνει', 'Ολοκλήρωση προπόνησης': 'Τέλος το ξύλο 💪',
-    'Καλή προπόνηση! 💪': 'Πάμε για ξύλο! 🥊', 'Παρών ✓': 'Ήρθε το θηρίο! 🔥', 'Τέλος προγράμματος': 'Τελείωσε το μαρτύριο',
-    'Κράτηση': 'Μέσα!', 'Κλεισμένο': 'Είσαι μέσα', 'Λίστα αναμονής': 'Στην ουρά', 'Νέα ρεκόρ!': 'Έσπασε ρεκόρ! 🏆',
-    'Όλοι': 'Όλα τα θηρία', 'Ήρθε χωρίς κράτηση': 'Ήρθε απρόσκλητο'
-  };
-  const WORDS = [   // μέσα σε προτάσεις (κρατάμε το γένος: αθλητής → μαχητής)
-    [/(?<!\p{L})αθλητ(ής|ή|ές|ών)(?!\p{L})/gu, 'μαχητ$1'], [/(?<!\p{L})Αθλητ(ής|ή|ές|ών)(?!\p{L})/gu, 'Μαχητ$1'],
-    [/(?<!\p{L})προπονήθηκαν(?!\p{L})/gu, 'έφαγαν ξύλο'], [/Σετ (\d+) έγινε/g, 'Σετ $1 έπεσε 💥']
-  ];
-  let on = false, busy = false;
-  const fix = t => { if (!t || !t.trim()) return t; const k = t.trim(); if (EXACT[k]) return t.replace(k, EXACT[k]);
-    let r = t; for (const [re, to] of WORDS) r = r.replace(re, to); return r; };
-  function run(root) {
-    if (!on || busy) return; busy = true;
-    const w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, { acceptNode: n =>
-      n.parentElement && n.parentElement.closest('script,style,textarea,#printArea') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-    for (let n = w.nextNode(); n; n = w.nextNode()) { const v = fix(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
-    document.querySelectorAll('input[placeholder]').forEach(i => { const v = fix(i.placeholder); if (v !== i.placeholder) i.placeholder = v; });
-    busy = false;
-  }
-  let raf = 0;
-  new MutationObserver(() => { if (on && !raf) raf = requestAnimationFrame(() => { raf = 0; run(); }); })
-    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-  return { set(t) { on = t === 'playful'; if (on) run(); }, get on() { return on; } };
-})();
 
 // ---------- Βοήθεια «?» για νέους χρήστες ----------
 const HELP = {
@@ -455,7 +423,7 @@ function tabsFor(m) {
   return t;
 }
 function shell() {
-  const m = st.cur; applyTheme(m); TONE.set(m && m.tone);
+  const m = st.cur; applyTheme(m);
   const role = m ? [m.is_owner && 'Ιδιοκτήτης', m.is_coach && 'Προπονητής', m.is_athlete && 'Αθλητής'].filter(Boolean).join(' · ') : 'Διαχειριστής';
   const name = m ? m.gym_name : 'Omnisoft Gym';
   const ini = name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
@@ -1291,19 +1259,20 @@ routes.members = async (view, mode) => {
 // Ρυθμίσεις ιδιοκτήτη
 // =====================================================================
 routes.settings = async view => {
-  const thisM = todayISO().slice(0, 8) + '01', prevM = addDays(thisM, -1).slice(0, 8) + '01';
-  const [g, b1, b0] = await Promise.all([q(sb.from('gyms').select('*').eq('id', st.cur.gym_id).single()),
-    q(sb.rpc('billing_month', { p_month: thisM, p_gym: st.cur.gym_id })), q(sb.rpc('billing_month', { p_month: prevM, p_gym: st.cur.gym_id }))]);
-  const B = b1[0] || {}, P0 = b0[0] || {};
+  const [g, b1] = await Promise.all([q(sb.from('gyms').select('*').eq('id', st.cur.gym_id).single()),
+    q(sb.rpc('billing_period', { p_ref: todayISO(), p_gym: st.cur.gym_id }))]);
+  const B = b1[0] || {};
+  const b0 = B.period_from && B.period_from < todayISO() ? await q(sb.rpc('billing_period', { p_ref: addDays(B.period_from, -1), p_gym: st.cur.gym_id })) : [];
+  const P0 = (b0[0] && b0[0].period_from < B.period_from) ? b0[0] : null;
   view.innerHTML = `<h1>Ρυθμίσεις ${help('settings')}</h1>
     <div class="card"><h3>Χρέωση εφαρμογής</h3>
       ${g.plan === 'trial' ? `<p class="small"><span class="badge b-info">Δοκιμαστική περίοδος</span> έως ${fmtDate(g.paid_until)} · χωρίς χρέωση</p>` :
         g.plan === 'free' ? '<p class="small"><span class="badge b-ok">Δωρεάν</span></p>' : ''}
-      <div class="kpis" style="margin:10px 0"><div class="kpi accent"><b>${money(B.amount || 0)}</b><span>${MONTHS[+thisM.slice(5, 7) - 1]} (μέχρι σήμερα)</span></div>
-        <div class="kpi"><b>${B.active_athletes ?? 0}</b><span>ενεργοί αθλητές τον μήνα</span></div>
-        <div class="kpi"><b>${money(P0.amount || 0)}</b><span>${MONTHS[+prevM.slice(5, 7) - 1]} · ${P0.active_athletes ?? 0} αθλητές</span></div></div>
-      <p class="small muted" style="margin:0">${money(B.min_fee || 0)} τον μήνα με έως ${B.included ?? 0} ενεργούς αθλητές, και ${money(B.per_athlete || 0)} για κάθε επιπλέον.
-        Ενεργός είναι όποιος έκανε έστω ένα check-in ή μία προπόνηση μέσα στον μήνα.</p></div>
+      <div class="kpis" style="margin:10px 0"><div class="kpi accent"><b>${money(B.amount || 0)}</b><span>τρέχουσα περίοδος (μέχρι σήμερα)</span></div>
+        <div class="kpi"><b>${B.active_athletes ?? 0}</b><span>ενεργοί αθλητές</span></div>
+        ${P0 ? `<div class="kpi"><b>${money(P0.amount)}</b><span>προηγούμενη · ${P0.active_athletes} αθλητές</span></div>` : ''}</div>
+      <p class="small muted" style="margin:0">Περίοδος ${fmtDate(B.period_from)} – ${fmtDate(addDays(B.period_to || todayISO(), -1))}. ${billRule(B)}
+        Ενεργός είναι όποιος έχει έστω μία παρουσία μέσα στην περίοδο.</p></div>
     <form class="card" id="gf"><h3>Γυμναστήριο</h3><div class="form-grid" style="margin-top:10px">
       <div class="field"><label>Όνομα</label><input name="name" value="${esc(g.name)}"></div>
       <div class="field"><label>Πόλη</label><input name="city" value="${esc(g.city || '')}"></div>
@@ -2712,6 +2681,7 @@ routes.card = async view => {
 // =====================================================================
 // Διαχείριση πλατφόρμας
 // =====================================================================
+const billRule = b => `${money(b.min_fee || 0)} πάγιο${b.included ? ` με ${b.included} αθλητές` : ''} + ${money(b.per_athlete || 0)} ανά ${b.included ? 'επιπλέον ' : ''}ενεργό αθλητή${+b.cap > 0 ? `, έως ${money(b.cap)}` : ''}.`;
 const PLAN = { trial: ['b-info', 'Δοκιμαστικό'], basic: ['b-brand', 'Με χρέωση'], pro: ['b-brand', 'Pro'], free: ['b-ok', 'Δωρεάν'] };
 const GSTAT = { pending: ['b-warn', 'Σε αναμονή'], active: ['b-ok', 'Ενεργό'], suspended: ['b-bad', 'Σε αναστολή'] };
 routes.admin = async (view, sub) => {
@@ -2724,22 +2694,23 @@ routes.admin = async (view, sub) => {
 };
 const ADMIN = {
   async billing(el) {
-    let m = todayISO().slice(0, 8) + '01';
+    let ref = todayISO();
     const load = async () => {
-      const rows = await q(sb.rpc('billing_month', { p_month: m }));
-      const tot = rows.reduce((a, r) => a + +r.amount, 0), ath = rows.reduce((a, r) => a + r.active_athletes, 0);
-      el.innerHTML = `<div class="card row between nowrap" style="padding:8px"><button class="icon-btn" id="pm" aria-label="Προηγούμενος μήνας">${icon('left')}</button>
-          <b>${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}</b>
-          <button class="icon-btn" id="nm" aria-label="Επόμενος μήνας" ${m >= todayISO().slice(0, 8) + '01' ? 'disabled' : ''}>${icon('right')}</button></div>
-        <div class="kpis"><div class="kpi accent"><b>${money(tot)}</b><span>σύνολο μήνα${m === todayISO().slice(0, 8) + '01' ? ' (μέχρι σήμερα)' : ''}</span></div>
+      const rows = await q(sb.rpc('billing_period', { p_ref: ref }));
+      const tot = rows.reduce((a, r) => a + +r.amount, 0), ath = rows.reduce((a, r) => a + r.active_athletes, 0), isNow = ref === todayISO();
+      el.innerHTML = `<div class="card row between nowrap" style="padding:8px"><button class="icon-btn" id="pm" aria-label="Προηγούμενη περίοδος">${icon('left')}</button>
+          <b>${isNow ? 'Τρέχουσες περίοδοι' : 'Περίοδοι που περιέχουν ' + fmtDate(ref)}</b>
+          <button class="icon-btn" id="nm" aria-label="Επόμενη περίοδος" ${isNow ? 'disabled' : ''}>${icon('right')}</button></div>
+        <div class="kpis"><div class="kpi accent"><b>${money(tot)}</b><span>σύνολο χρεώσεων${isNow ? ' (μέχρι σήμερα)' : ''}</span></div>
           <div class="kpi"><b>${ath}</b><span>ενεργοί αθλητές</span></div><div class="kpi"><b>${rows.filter(r => +r.amount > 0).length}</b><span>γυμναστήρια με χρέωση</span></div></div>
         <div class="card" style="padding:4px 14px">${rows.map((r, i) => `<div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
           <div class="grow"><b>${esc(r.gym_name)}</b> <span class="badge ${(PLAN[r.plan] || PLAN.basic)[0]}">${(PLAN[r.plan] || [, r.plan])[1]}</span>
-            <div class="small muted">${r.active_athletes} ενεργοί · ${money(r.min_fee)} έως ${r.included}${r.extra_athletes ? ` + ${r.extra_athletes} × ${money(r.per_athlete)}` : ''}</div></div>
-          <b style="font-size:17px">${money(r.amount)}</b></div>`).join('') || '<div class="empty">Κανένα γυμναστήριο</div>'}</div>
-        <p class="tiny muted">Ενεργός αθλητής: τουλάχιστον ένα check-in ή μία προπόνηση μέσα στον μήνα. Δοκιμαστικά και δωρεάν γυμναστήρια δεν χρεώνονται.</p>`;
-      $('#pm').onclick = () => { m = addDays(m, -1).slice(0, 8) + '01'; load(); };
-      $('#nm').onclick = () => { m = addDays(m, 32).slice(0, 8) + '01'; load(); };
+            <div class="small muted">${fmtDate(r.period_from)} – ${fmtDate(addDays(r.period_to, -1))} · ${r.active_athletes} ενεργοί αθλητές</div>
+            <div class="tiny muted">${money(r.min_fee)}${r.extra_athletes ? ` + ${r.extra_athletes} × ${money(r.per_athlete)}` : ''}${+r.cap > 0 && +r.gross > +r.cap ? ` = ${money(r.gross)} → όριο ${money(r.cap)}` : ''}${['trial', 'free'].includes(r.plan) ? ' · χωρίς χρέωση' : ''}</div></div>
+          <div style="text-align:right"><b style="font-size:17px">${money(r.amount)}</b><div class="tiny muted">με ΦΠΑ ${money(r.amount * 1.24)}</div></div></div>`).join('') || '<div class="empty">Κανένα γυμναστήριο</div>'}</div>
+        <p class="tiny muted">Κάθε γυμναστήριο χρεώνεται ανά περίοδο από την ημέρα έναρξης της συνδρομής του. Ενεργός αθλητής: τουλάχιστον μία παρουσία μέσα στην περίοδο. Τα ποσά είναι χωρίς ΦΠΑ. Δοκιμαστικά και δωρεάν γυμναστήρια δεν χρεώνονται.</p>`;
+      $('#pm').onclick = () => { ref = addMonths(ref, -1); load(); };
+      $('#nm').onclick = () => { const n = addMonths(ref, 1); ref = n >= todayISO() ? todayISO() : n; load(); };
     };
     await load();
   },
@@ -2818,23 +2789,23 @@ const ADMIN = {
         <div class="field"><label>Μέγιστοι αθλητές</label><input name="max_athletes" type="number" min="1" value="${g.max_athletes}"></div>
         <div class="field"><label>Ισχύει έως</label>${dateField('gpaid', g.paid_until || '')}</div>
         <div class="field"><label>Χρώμα εφαρμογής</label><input name="primary_color" type="color" value="${esc(g.primary_color)}"></div>
-        <div class="field"><label>Ύφος λεκτικών</label><select name="tone"><option value="formal" ${g.tone !== 'playful' ? 'selected' : ''}>Σοβαρό</option>
-          <option value="playful" ${g.tone === 'playful' ? 'selected' : ''}>Τσαχπινιάρικο</option></select></div></div>
+        <div class="field"><label>Έναρξη συνδρομής (χρέωσης)</label>${dateField('gbill', g.bill_start || '')}</div></div>
         <h3 style="margin-top:6px">Ειδική χρέωση <span class="small muted">(κενό = τιμή πλατφόρμας)</span></h3><div class="form-grid">
-          <div class="field"><label>Ελάχιστη / μήνα (€)</label><input name="bill_min_fee" type="number" step="0.01" min="0" value="${g.bill_min_fee ?? ''}"></div>
+          <div class="field"><label>Πάγιο / μήνα (€)</label><input name="bill_min_fee" type="number" step="0.01" min="0" value="${g.bill_min_fee ?? ''}"></div>
           <div class="field"><label>Αθλητές που περιλαμβάνει</label><input name="bill_included" type="number" min="0" value="${g.bill_included ?? ''}"></div>
-          <div class="field"><label>€ ανά επιπλέον αθλητή</label><input name="bill_per_athlete" type="number" step="0.01" min="0" value="${g.bill_per_athlete ?? ''}"></div></div>
+          <div class="field"><label>€ ανά επιπλέον αθλητή</label><input name="bill_per_athlete" type="number" step="0.01" min="0" value="${g.bill_per_athlete ?? ''}"></div>
+          <div class="field"><label>Ανώτατο / μήνα (€, 0 = χωρίς)</label><input name="bill_cap" type="number" step="0.01" min="0" value="${g.bill_cap ?? ''}"></div></div>
         <div class="field"><label>Σημειώσεις διαχείρισης</label><textarea name="admin_notes" rows="2">${esc(g.admin_notes || '')}</textarea></div>
         <button class="btn block">Αποθήκευση</button></form>`, (el, close) => {
-      bindDate('gpaid');
+      bindDate('gpaid'); bindDate('gbill');
       $$('[data-st]', el).forEach(b => b.onclick = async () => { await q(sb.rpc('approve_gym', { p_gym: g.id, p_active: b.dataset.st === '1' }));
         close(); toast(b.dataset.st === '1' ? 'Εγκρίθηκε' : 'Τέθηκε σε αναστολή'); route(); });
       $('#gf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
         await q(sb.from('gyms').update({ name: f.name.value, city: f.city.value || null, phone: f.phone.value || null, plan: f.plan.value,
           email: f.email.value.trim() || null, address: f.address.value.trim() || null,
-          max_athletes: num(f.max_athletes.value) || 30, paid_until: $('#gpaid').value || null, primary_color: f.primary_color.value, tone: f.tone.value,
+          max_athletes: num(f.max_athletes.value) || 30, paid_until: $('#gpaid').value || null, primary_color: f.primary_color.value, bill_start: $('#gbill').value || null,
           admin_notes: f.admin_notes.value || null,
-          bill_min_fee: num(f.bill_min_fee.value), bill_included: num(f.bill_included.value), bill_per_athlete: num(f.bill_per_athlete.value) }).eq('id', g.id));
+          bill_min_fee: num(f.bill_min_fee.value), bill_included: num(f.bill_included.value), bill_per_athlete: num(f.bill_per_athlete.value), bill_cap: num(f.bill_cap.value) }).eq('id', g.id));
         close(); toast('Αποθηκεύτηκε'); route(); };
     });
   },
@@ -2885,15 +2856,16 @@ const ADMIN = {
           <div class="field"><label>Μέγιστοι αθλητές</label><input name="default_max_athletes" type="number" value="${p.default_max_athletes}"></div>
           <div class="field"><label>Ημέρες δοκιμής</label><input name="default_trial_days" type="number" value="${p.default_trial_days}"></div>
           <div class="field"><label>Χρώμα εφαρμογής</label><input name="default_primary_color" type="color" value="${esc(p.default_primary_color)}"></div></div></div>
-      <div class="card"><h3>Χρέωση εφαρμογής</h3><p class="small muted">Ελάχιστη μηνιαία χρέωση που περιλαμβάνει έναν αριθμό ενεργών αθλητών, και χρέωση για κάθε επιπλέον.</p>
-        <div class="form-grid"><div class="field"><label>Ελάχιστη / μήνα (€)</label><input name="bill_min_fee" type="number" step="0.01" min="0" value="${p.bill_min_fee}"></div>
+      <div class="card"><h3>Χρέωση εφαρμογής</h3><p class="small muted">Πάγιο ανά περίοδο συνδρομής, χρέωση ανά ενεργό αθλητή (πέρα από όσους περιλαμβάνει) και ανώτατο ποσό.</p>
+        <div class="form-grid"><div class="field"><label>Πάγιο / μήνα (€)</label><input name="bill_min_fee" type="number" step="0.01" min="0" value="${p.bill_min_fee}"></div>
           <div class="field"><label>Αθλητές που περιλαμβάνει</label><input name="bill_included" type="number" min="0" value="${p.bill_included}"></div>
-          <div class="field"><label>€ ανά επιπλέον αθλητή</label><input name="bill_per_athlete" type="number" step="0.01" min="0" value="${p.bill_per_athlete}"></div></div></div>
+          <div class="field"><label>€ ανά επιπλέον αθλητή</label><input name="bill_per_athlete" type="number" step="0.01" min="0" value="${p.bill_per_athlete}"></div>
+          <div class="field"><label>Ανώτατο / μήνα (€, 0 = χωρίς)</label><input name="bill_cap" type="number" step="0.01" min="0" value="${p.bill_cap}"></div></div></div>
       <button class="btn block">Αποθήκευση</button></form>`;
     $('#pf').onsubmit = async e => { e.preventDefault(); const f = e.target;
       const upd = { allow_gym_signup: f.allow_gym_signup.checked, default_plan: f.default_plan.value, default_max_athletes: num(f.default_max_athletes.value),
         default_trial_days: num(f.default_trial_days.value), default_primary_color: f.default_primary_color.value, updated_at: new Date().toISOString(),
-        bill_min_fee: num(f.bill_min_fee.value) ?? 0, bill_included: num(f.bill_included.value) ?? 0, bill_per_athlete: num(f.bill_per_athlete.value) ?? 0 };
+        bill_min_fee: num(f.bill_min_fee.value) ?? 0, bill_included: num(f.bill_included.value) ?? 0, bill_per_athlete: num(f.bill_per_athlete.value) ?? 0, bill_cap: num(f.bill_cap.value) ?? 0 };
       await q(sb.from('platform_settings').update(upd).eq('id', 1)); toast('Αποθηκεύτηκε'); };
   },
   async admins(el) {
@@ -2912,12 +2884,36 @@ const ADMIN = {
 // =====================================================================
 // Εκκίνηση
 // =====================================================================
+// ---------- Πολιτική απορρήτου (GDPR): αποδοχή στην πρώτη σύνδεση ή όταν αλλάξει η έκδοση ----------
+const PRIVACY_VERSION = '2026-11-29';
+async function privacyAccepted() {
+  try { const r = await q(sb.from('user_consents').select('privacy_version').eq('user_id', st.user.id));
+    return r.length > 0 && r[0].privacy_version === PRIVACY_VERSION; } catch { return true; }
+}
+function renderPrivacy() {
+  applyTheme(null);
+  app.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="pvForm">${authLogo()}
+    <h1>Πολιτική απορρήτου</h1>
+    <p class="small">Η εφαρμογή κρατά τα στοιχεία που χρειάζεται το γυμναστήριο για τη συνδρομή και την προπόνησή σου:
+      στοιχεία επικοινωνίας, παρουσίες, κρατήσεις, πληρωμές, προγράμματα και καταγραφές. Ύψος και βάρος είναι προαιρετικά.
+      Τα δεδομένα φιλοξενούνται στην ΕΕ, τα βλέπει μόνο το γυμναστήριό σου και δεν δίνονται σε τρίτους.</p>
+    <p class="small"><a href="privacy.html" target="_blank" rel="noopener">Διάβασε ολόκληρη την πολιτική απορρήτου</a></p>
+    <label class="check" style="margin:12px 0 16px"><input type="checkbox" name="ok" required>Διάβασα και αποδέχομαι την πολιτική απορρήτου</label>
+    <button class="btn block">Συνέχεια</button>
+    <p class="small center" style="margin-top:14px"><button type="button" class="link-btn" id="logout">Αποσύνδεση</button></p>
+  </form></div>`;
+  $('#logout').onclick = () => sb.auth.signOut();
+  $('#pvForm').onsubmit = async e => { e.preventDefault(); const b = $('button.btn', e.target); b.disabled = true;
+    try { await q(sb.rpc('accept_privacy', { p_version: PRIVACY_VERSION })); await start(); } catch { b.disabled = false; } };
+}
+
 async function start() {
   if (NOT_CONFIGURED) return renderConfigMissing();
   const { data } = await sb.auth.getSession();
   st.user = data.session?.user || null;
   if (!st.user) return renderAuth();
   try { await loadMe(); } catch { return; }
+  if (!(await privacyAccepted())) return renderPrivacy();
   if (!st.memberships.length && !st.isAdmin) return renderRegisterGym();
   if (st.cur && st.cur.gym_status !== 'active' && !st.isAdmin && !st.memberships.some(m => m.gym_status === 'active')) return renderPending();
   shell(); route();
