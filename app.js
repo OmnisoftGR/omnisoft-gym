@@ -1713,6 +1713,7 @@ async function renderWorkout(view, athleteId, source) {
         <div class="kpi"><b>${Math.round(vol).toLocaleString('el-GR')}</b><span>κιλά συνολικά</span></div>
         ${source === 'athlete' ? `<div class="kpi"><b>${mins}′</b><span>διάρκεια</span></div>` : ''}</div></div>
       ${prs.length ? `<div class="card"><div class="row nowrap">${icon('flame')}<b>Νέα ρεκόρ!</b></div>${prs.join('')}</div>` : ''}
+      ${source === 'athlete' ? `<button class="btn block story-btn" id="story">📸 Μοιράσου το σε story</button>` : ''}
       ${source === 'athlete' ? `<div class="card" id="fbc"><b>Πώς ήταν η προπόνηση;</b>
         <div class="feel-row">${FEEL.map(([v, e, l]) => `<button class="feel" data-feel="${v}"><span>${e}</span>${l}</button>`).join('')}</div>
         <div class="chips" style="margin-top:10px">${FTAGS.map(([k, e, l]) => `<button class="chip ${k === 'pain' && exPain ? 'active' : ''}" data-tag="${k}">${e} ${l}</button>`).join('')}</div>
@@ -1720,6 +1721,9 @@ async function renderWorkout(view, athleteId, source) {
           <div class="chips">${PAIN_AREAS.map(a => `<button class="chip" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>
         <div class="field" style="margin-top:10px"><label>Σχόλιο για τον προπονητή (προαιρετικά)</label><textarea id="fbn" rows="2"></textarea></div></div>` : ''}
       <button class="btn block" id="cont">Συνέχεια</button>`;
+    const sb2 = $('#story');
+    if (sb2) sb2.onclick = () => storySheet({ date, mins, sets: rows.length, vol, prs: prs.length, ex: new Set(rows.map(r => r.exercise_id)).size,
+      title: days[dayIdx].name, seed: Math.floor(Math.random() * 100) });
     const nextHref = source === 'coach' ? '#/athlete/' + athleteId : (isStaff(st.cur) ? '#/athletes' : '#/me');
     const fb = { feel: null, tags: new Set(exPain ? ['pain'] : []), areas: new Set() };
     $$('[data-feel]', view).forEach(b => b.onclick = () => { fb.feel = +b.dataset.feel; $$('[data-feel]', view).forEach(x => x.classList.toggle('on', x === b)); });
@@ -2668,6 +2672,107 @@ async function classSetup(view) {
   draw();
 }
 
+// =====================================================================
+// Προσθήκη ραντεβού στο ημερολόγιο (με υπενθύμιση 1 ώρα πριν)
+// =====================================================================
+function calSheet(x) {
+  const t = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const title = `${x.name} · ${st.cur.gym_name}`, desc = x.coach_name ? 'Προπονητής: ' + x.coach_name : '';
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Omnisoft Gym//EL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:${x.session_id}@omnisoft-gym`, `DTSTAMP:${t(Date.now())}`, `DTSTART:${t(x.starts_at)}`, `DTEND:${t(x.ends_at)}`,
+    `SUMMARY:${title.replace(/[,;]/g, ' ')}`, desc ? `DESCRIPTION:${desc.replace(/[,;]/g, ' ')}` : '', `LOCATION:${st.cur.gym_name.replace(/[,;]/g, ' ')}`,
+    'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:Σε 1 ώρα: ${x.name}`, 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+  const gUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title)
+    + `&dates=${t(x.starts_at)}/${t(x.ends_at)}&details=${encodeURIComponent(desc)}&location=${encodeURIComponent(st.cur.gym_name)}`;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  sheet('Προσθήκη στο ημερολόγιο', `<p class="small muted" style="margin-top:0">${esc(x.name)} · ${fmtDateDay(athDay(x.starts_at))} ${hhmm(x.starts_at)}<br>
+      Θα σου έρθει ειδοποίηση 1 ώρα πριν.</p>
+    <button class="btn block" id="calP">${icon('cal', 'sm')}${ios ? 'Ημερολόγιο iPhone' : 'Ημερολόγιο κινητού'}</button>
+    <a class="btn secondary block" id="calG" href="${gUrl}" target="_blank" rel="noopener" style="margin-top:8px">Google Calendar</a>
+    <button class="btn ghost block" data-close style="margin-top:8px">Όχι τώρα</button>`, (el, close) => {
+    $('#calP', el).onclick = () => {
+      if (ios) location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+        a.download = 'rantevou.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+      close(); };
+    $('#calG', el).addEventListener('click', () => setTimeout(close, 300));
+  });
+}
+
+// =====================================================================
+// Story για Instagram/Facebook μετά την προπόνηση (εικόνα 1080×1920)
+// =====================================================================
+const STORY_LINES = ['Beast mode: ON 🔥', 'Ο καναπές περιμένει… αύριο 🛋️', 'Σήμερα δεν βρήκα δικαιολογία 😎', 'Ιδρώτας = πρόοδος 💦',
+  'Έγινε κι αυτό! ✅', 'Λίγο ακόμα… και τα κατάφερα 💪', 'Παίζουμε μπάλα με τα κιλά ⚡', 'Ούτε σήμερα με λύγισαν 🦾'];
+const STORY_THEMES = [
+  { bg: ['brand', '#0b0f14'], ink: '#fff', tile: 'rgba(255,255,255,.12)', accent: '#ffd54a' },
+  { bg: ['#ff3d71', '#7b2ff7'], ink: '#fff', tile: 'rgba(255,255,255,.16)', accent: '#fff36b' },
+  { bg: ['#00c9a7', '#0b3d91'], ink: '#fff', tile: 'rgba(255,255,255,.14)', accent: '#c6ff4a' },
+  { bg: ['#fdfcfb', '#e2d1c3'], ink: '#111', tile: 'rgba(0,0,0,.06)', accent: 'brand' }];
+async function storyImage(d, k, withLogo = true) {
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), brand = st.cur.primary_color || '#d71920', th = STORY_THEMES[k % STORY_THEMES.length];
+  const col = v => v === 'brand' ? brand : v, font = (w, s) => `${w} ${s}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const grd = g.createLinearGradient(0, 0, W * .4, H); grd.addColorStop(0, col(th.bg[0])); grd.addColorStop(1, col(th.bg[1]));
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  // Διακοσμητικοί κύκλοι και λωρίδες
+  g.globalAlpha = .18; g.fillStyle = th.ink;
+  [[W * .9, H * .12, 300], [W * .05, H * .55, 220], [W * .85, H * .88, 380]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  g.globalAlpha = .08; g.save(); g.translate(W / 2, H / 2); g.rotate(-.35);
+  for (let i = -12; i < 12; i++) g.fillRect(i * 90, -H, 34, H * 2);
+  g.restore(); g.globalAlpha = 1;
+  g.fillStyle = th.ink; g.textBaseline = 'alphabetic';
+  // Λογότυπο + όνομα γυμναστηρίου
+  let y = 170;
+  if (withLogo && st.cur.logo_url) {
+    try { const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = st.cur.logo_url; });
+      const h = 150, w = Math.min(420, img.naturalWidth * h / img.naturalHeight); g.drawImage(img, (W - w) / 2, 90, w, h); y = 320; } catch {}
+  }
+  g.textAlign = 'center'; g.font = font(800, 54); g.fillText(st.cur.gym_name.toUpperCase(), W / 2, y);
+  // Ημερομηνία
+  g.font = font(500, 38); g.globalAlpha = .8; g.fillText(fmtDateDay(d.date), W / 2, y + 64); g.globalAlpha = 1;
+  // Κεντρικό σύνθημα (σπάει σε γραμμές)
+  const line = STORY_LINES[(d.seed + k) % STORY_LINES.length];
+  g.font = font(900, 104); const words = line.split(' '), lines = []; let cur = '';
+  words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > W - 140) { lines.push(cur); cur = w; } else cur = t; }); lines.push(cur);
+  let ly = 640 - (lines.length - 1) * 56;
+  g.save(); g.translate(W / 2, 0); g.rotate(-.04);
+  lines.forEach(l => { g.fillText(l, 0, ly); ly += 118; }); g.restore();
+  // Πλακίδια με τα νούμερα
+  const tiles = [[d.mins + '′', 'διάρκεια'], [String(d.sets), 'σετ'], [d.vol ? Math.round(d.vol).toLocaleString('el-GR') : '—', 'κιλά συνολικά'],
+    [d.prs ? d.prs + ' 🏆' : String(d.ex), d.prs ? (d.prs === 1 ? 'νέο ρεκόρ' : 'νέα ρεκόρ') : 'ασκήσεις']];
+  const tw = 430, th2 = 250, gx = (W - tw * 2 - 40) / 2, gy = 1010;
+  tiles.forEach(([v, l], i) => { const x = gx + (i % 2) * (tw + 40), yy = gy + Math.floor(i / 2) * (th2 + 40);
+    g.fillStyle = th.tile; g.beginPath(); g.roundRect ? g.roundRect(x, yy, tw, th2, 44) : g.rect(x, yy, tw, th2); g.fill();
+    g.fillStyle = i === 3 && d.prs ? col(th.accent) : th.ink; g.font = font(900, 104); g.fillText(v, x + tw / 2, yy + 140);
+    g.fillStyle = th.ink; g.globalAlpha = .75; g.font = font(600, 36); g.fillText(l, x + tw / 2, yy + 200); g.globalAlpha = 1; });
+  // Πρόγραμμα + υπογραφή
+  g.fillStyle = th.ink; g.font = font(700, 42); g.fillText(d.title, W / 2, 1660);
+  g.globalAlpha = .6; g.font = font(500, 30); g.fillText('Omnisoft Gym', W / 2, H - 90); g.globalAlpha = 1;
+  try { return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(), 'image/png')); }
+  catch { return withLogo ? storyImage(d, k, false) : null; }   // εξωτερικό λογότυπο χωρίς CORS → χωρίς λογότυπο
+}
+function storySheet(d) {
+  let k = 0, blob = null, url = null;
+  sheet('Story', `<div class="story-prev"><img id="stImg" alt="Story"></div>
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn secondary grow" id="stNext">🎲 Άλλο στυλ</button>
+      <button class="btn grow" id="stShare">${icon('send', 'sm')}Κοινοποίηση</button></div>
+    <p class="tiny muted center" style="margin-bottom:0">Στο Instagram διάλεξε «Story» από τη λίστα κοινοποίησης.</p>`, (el, close) => {
+    const draw = async () => { $('#stShare', el).disabled = true; blob = await storyImage(d, k);
+      if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); $('#stImg', el).src = url; $('#stShare', el).disabled = false; };
+    $('#stNext', el).onclick = () => { k++; draw(); };
+    $('#stShare', el).onclick = async () => {
+      const file = new File([blob], 'proponisi.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: st.cur.gym_name }); } catch {}
+      } else { const a = document.createElement('a'); a.href = url; a.download = 'proponisi.png'; document.body.appendChild(a); a.click(); a.remove();
+        toast('Η εικόνα αποθηκεύτηκε. Ανέβασέ τη ως story.'); }
+    };
+    draw();
+  });
+}
+
 // Κρατήσεις αθλητή
 routes.book = async view => {
   const g = st.cur.gym_id, gy = await q(sb.from('gyms').select('book_ahead_days, cancel_hours').eq('id', g).single());
@@ -2683,6 +2788,7 @@ routes.book = async view => {
     $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="card" style="padding:4px 14px">${up.map((x, i) => `
       <div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-dot" style="background:${esc(x.color)}"></span>
         <div class="grow"><b>${esc(x.name)}</b><div class="small muted">${fmtDateDay(athDay(x.starts_at))} · ${hhmm(x.starts_at)}</div></div>
+        <button class="icon-btn" data-cal="${x.session_id}" title="Στο ημερολόγιο" aria-label="Στο ημερολόγιο">${icon('cal', 'sm')}</button>
         <button class="btn secondary small" data-cancel="${x.my_booking}">Ακύρωση</button></div>`).join('')}</div>` : '';
     const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(todayISO(), i)), counts = {};
     const visible = x => !x.cancelled && new Date(x.starts_at).getTime() > now && (x.kind !== 'personal' || mine(x) || x.booked < x.capacity);
@@ -2708,7 +2814,9 @@ routes.book = async view => {
       : `<div class="card empty">${icon('cal')}<p>Δεν υπάρχουν ελεύθερες ώρες αυτή την ημέρα.</p></div>`;
     $$('#strip [data-day]').forEach(b => b.onclick = () => { sel = b.dataset.day; draw(); });
     $$('#acts [data-act]').forEach(b => b.onclick = () => { fAct = b.dataset.act; draw(); });
-    $$('[data-book]', view).forEach(b => b.onclick = () => act('book_session', { p_session: b.dataset.book }, () => 'Η θέση σας κλείστηκε ✓'));
+    $$('[data-book]', view).forEach(b => b.onclick = async () => { const x = ss.find(y => y.session_id === b.dataset.book);
+      try { await q(sb.rpc('book_session', { p_session: x.session_id })); toast('Η θέση σας κλείστηκε ✓'); calSheet(x); await load(); } catch {} });
+    $$('[data-cal]', view).forEach(b => b.onclick = () => calSheet(ss.find(y => y.session_id === b.dataset.cal)));
     $$('[data-cancel]', view).forEach(b => b.onclick = async () => { let ci; try { ci = await q(sb.rpc('cancel_info', { p_booking: b.dataset.cancel })); } catch { return; }
       const txt = !ci.late ? 'Να ακυρωθεί η κράτηση;'
         : ci.charge ? `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν, οπότε θα χρεωθεί μία επίσκεψη.`
