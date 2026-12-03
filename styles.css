@@ -609,3 +609,5 @@ button.hist-row { cursor: pointer; }
 .story-btn { background: linear-gradient(90deg, #feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5); color: #fff; border: 0; font-weight: 700; margin-bottom: 12px; }
 .story-prev { display: flex; justify-content: center; }
 .story-prev img { width: min(68vw, 300px); aspect-ratio: 9 / 16; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.25); background: var(--surface-2); }
+.kpis.kpis4 { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 640px) { .kpis.kpis4 { grid-template-columns: repeat(4, 1fr); } }

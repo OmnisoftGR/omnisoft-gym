@@ -501,7 +501,7 @@ function tabsFor(m) {
     t.push(['library', 'Βιβλιοθήκη', 'dumbbell'], ['messages', 'Μηνύματα', 'chat']);
   }
   if (m && m.is_athlete && active) {
-    if (!isStaff(m)) t.push(['me', 'Αρχική', 'home'], ['card', 'Συνδρομή', 'wallet'], ['progress', 'Ιστορικό', 'clock'], ['messages', 'Μηνύματα', 'chat'], ['profile', 'Προφίλ', 'user']);
+    if (!isStaff(m)) t.push(['me', 'Αρχική', 'home'], ['book', 'Ραντεβού', 'cal'], ['card', 'Συνδρομή', 'wallet'], ['progress', 'Ιστορικό', 'clock'], ['messages', 'Μηνύματα', 'chat'], ['profile', 'Προφίλ', 'user']);
   }
   if (m && m.is_owner && active) t.push(['settings', 'Ρυθμίσεις', 'cog']);
   if (st.isAdmin) t.push(['admin', 'Διαχείριση', 'shield']);
@@ -560,7 +560,7 @@ async function route() {
     name = tabs[0] ? tabs[0][0] : 'admin';
     if (location.hash !== '#/' + name) history.replaceState(null, '', '#/' + name);
   }
-  const key = !isStaff(st.cur) && st.cur?.is_athlete ? ({ today: 'me', book: 'me', history: 'progress' }[name] || name) : (PARENT[name] || name);
+  const key = !isStaff(st.cur) && st.cur?.is_athlete ? ({ today: 'me', history: 'progress' }[name] || name) : (PARENT[name] || name);
   $$('.tabs a, .bottomnav a').forEach(a => a.classList.toggle('active', a.dataset.k === key));
   const an = $(`.bottomnav a[data-k="${key}"]`); if (an) an.scrollIntoView({ block: 'nearest', inline: 'center' });
   const view = $('#view'); view.innerHTML = '<p class="muted">Φόρτωση…</p>';
@@ -1709,9 +1709,10 @@ async function renderWorkout(view, athleteId, source) {
     }
     view.innerHTML = `<div class="card done-hero"><div class="big">${icon('check')}</div><h1>Μπράβο!</h1>
       <p class="muted">${esc(days[dayIdx].name)} · ${fmtDateDay(date)}</p>
-      <div class="kpis" style="margin-top:16px"><div class="kpi"><b>${rows.length}</b><span>σετ</span></div>
+      <div class="kpis kpis4" style="margin-top:16px"><div class="kpi"><b>${mins}′</b><span>διάρκεια</span></div>
+        <div class="kpi"><b>${rows.length}</b><span>σετ</span></div>
         <div class="kpi"><b>${Math.round(vol).toLocaleString('el-GR')}</b><span>κιλά συνολικά</span></div>
-        ${source === 'athlete' ? `<div class="kpi"><b>${mins}′</b><span>διάρκεια</span></div>` : ''}</div></div>
+        <div class="kpi"><b>${new Set(rows.map(r => r.exercise_id)).size}</b><span>ασκήσεις</span></div></div></div>
       ${prs.length ? `<div class="card"><div class="row nowrap">${icon('flame')}<b>Νέα ρεκόρ!</b></div>${prs.join('')}</div>` : ''}
       ${source === 'athlete' ? `<button class="btn block story-btn" id="story">📸 Μοιράσου το σε story</button>` : ''}
       ${source === 'athlete' ? `<div class="card" id="fbc"><b>Πώς ήταν η προπόνηση;</b>
@@ -2741,20 +2742,21 @@ async function storyImage(d, k, withLogo = true) {
   lines.forEach(l => { g.fillText(l, 0, ly); ly += 118; }); g.restore();
   // Πλακίδια με τα νούμερα
   const tiles = [[d.mins + '′', 'διάρκεια'], [String(d.sets), 'σετ'], [d.vol ? Math.round(d.vol).toLocaleString('el-GR') : '—', 'κιλά συνολικά'],
-    [d.prs ? d.prs + ' 🏆' : String(d.ex), d.prs ? (d.prs === 1 ? 'νέο ρεκόρ' : 'νέα ρεκόρ') : 'ασκήσεις']];
+    [String(d.ex), 'ασκήσεις']];
   const tw = 430, th2 = 250, gx = (W - tw * 2 - 40) / 2, gy = 1010;
   tiles.forEach(([v, l], i) => { const x = gx + (i % 2) * (tw + 40), yy = gy + Math.floor(i / 2) * (th2 + 40);
     g.fillStyle = th.tile; g.beginPath(); g.roundRect ? g.roundRect(x, yy, tw, th2, 44) : g.rect(x, yy, tw, th2); g.fill();
-    g.fillStyle = i === 3 && d.prs ? col(th.accent) : th.ink; g.font = font(900, 104); g.fillText(v, x + tw / 2, yy + 140);
+    g.fillStyle = th.ink; g.font = font(900, 104); g.fillText(v, x + tw / 2, yy + 140);
     g.fillStyle = th.ink; g.globalAlpha = .75; g.font = font(600, 36); g.fillText(l, x + tw / 2, yy + 200); g.globalAlpha = 1; });
+  if (d.prs) { g.fillStyle = col(th.accent); g.font = font(800, 44); g.fillText(`🏆 ${d.prs} ${d.prs === 1 ? 'νέο ρεκόρ' : 'νέα ρεκόρ'}!`, W / 2, 1600); }
   // Πρόγραμμα + υπογραφή
-  g.fillStyle = th.ink; g.font = font(700, 42); g.fillText(d.title, W / 2, 1660);
+  g.fillStyle = th.ink; g.font = font(700, 42); g.fillText(d.title, W / 2, d.prs ? 1680 : 1660);
   g.globalAlpha = .6; g.font = font(500, 30); g.fillText('Omnisoft Gym', W / 2, H - 90); g.globalAlpha = 1;
   try { return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(), 'image/png')); }
   catch { return withLogo ? storyImage(d, k, false) : null; }   // εξωτερικό λογότυπο χωρίς CORS → χωρίς λογότυπο
 }
 function storySheet(d) {
-  let k = 0, blob = null, url = null;
+  let k = Math.floor(Math.random() * STORY_THEMES.length), blob = null, url = null;
   sheet('Story', `<div class="story-prev"><img id="stImg" alt="Story"></div>
     <div class="row" style="gap:8px;margin-top:12px"><button class="btn secondary grow" id="stNext">🎲 Άλλο στυλ</button>
       <button class="btn grow" id="stShare">${icon('send', 'sm')}Κοινοποίηση</button></div>
@@ -2818,11 +2820,16 @@ routes.book = async view => {
       try { await q(sb.rpc('book_session', { p_session: x.session_id })); toast('Η θέση σας κλείστηκε ✓'); calSheet(x); await load(); } catch {} });
     $$('[data-cal]', view).forEach(b => b.onclick = () => calSheet(ss.find(y => y.session_id === b.dataset.cal)));
     $$('[data-cancel]', view).forEach(b => b.onclick = async () => { let ci; try { ci = await q(sb.rpc('cancel_info', { p_booking: b.dataset.cancel })); } catch { return; }
-      const txt = !ci.late ? 'Να ακυρωθεί η κράτηση;'
+      const x = ss.find(y => y.my_booking === b.dataset.cancel);
+      const txt = !ci.late ? 'Δωρεάν ακύρωση.'
         : ci.charge ? `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν, οπότε θα χρεωθεί μία επίσκεψη.`
         : `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν. Δεν θα χρεωθείς: σου μένουν ${ci.free_left} ${ci.free_left === 1 ? 'δωρεάν ακύρωση' : 'δωρεάν ακυρώσεις'} αυτόν τον μήνα.`;
-      confirmSheet('Ακύρωση κράτησης', txt, ci.charge ? 'Ακύρωση με χρέωση' : 'Ακύρωση κράτησης',
-        () => act('cancel_booking', { p_booking: b.dataset.cancel }, r => r.charged ? 'Ακυρώθηκε · χρεώθηκε επίσκεψη' : 'Η κράτηση ακυρώθηκε'), true); });
+      sheet(x ? `${x.name} · ${hhmm(x.starts_at)}` : 'Κράτηση', `${x ? `<p class="small muted" style="margin-top:0">${fmtDateDay(athDay(x.starts_at))} · ${hhmm(x.starts_at)}–${hhmm(x.ends_at)}${x.coach_name ? ' · ' + esc(x.coach_name) : ''}</p>` : ''}
+        ${x ? `<button class="btn secondary block" data-calx>${icon('cal', 'sm')}Προσθήκη στο ημερολόγιο</button>` : ''}
+        <button class="btn danger block" data-cx style="margin-top:8px">${ci.charge ? 'Ακύρωση με χρέωση' : 'Ακύρωση κράτησης'}</button>
+        <p class="tiny muted center" style="margin-bottom:0">${esc(txt)}</p>`, (el, close) => {
+        const cb = $('[data-calx]', el); if (cb) cb.onclick = () => { close(); calSheet(x); };
+        $('[data-cx]', el).onclick = () => { close(); act('cancel_booking', { p_booking: b.dataset.cancel }, r => r.charged ? 'Ακυρώθηκε · χρεώθηκε επίσκεψη' : 'Η κράτηση ακυρώθηκε'); }; }); });
   };
   await load();
 };
@@ -3172,12 +3179,16 @@ async function printPlans(plans) {
 // =====================================================================
 routes.card = async view => {
   const id = st.cur.member_id;
-  const [me, ms, ps] = await Promise.all([
+  const [me, ms, ps, plans, cts] = await Promise.all([
     q(sb.from('gym_members').select('full_name').eq('id', id).single()),
     q(sb.from('memberships').select('*').eq('member_id', id).order('start_date', { ascending: false })),
-    q(sb.from('payments').select('*').eq('member_id', id).order('paid_on', { ascending: false }))
+    q(sb.from('payments').select('*').eq('member_id', id).order('paid_on', { ascending: false })),
+    q(sb.from('membership_plans').select('*').eq('gym_id', st.cur.gym_id).eq('active', true).order('sort_order').order('price')),
+    q(sb.from('class_types').select('id, name').eq('gym_id', st.cur.gym_id))
   ]);
   const { cur, valid } = memState(ms);
+  const ctN = Object.fromEntries(cts.map(c => [c.id, c.name]));
+  const pDur = p => p.kind === 'time' ? `${p.months} ${p.months === 1 ? 'μήνας' : 'μήνες'}` : `${p.visits} ${p.visits === 1 ? 'επίσκεψη' : 'επισκέψεις'}${p.valid_days ? ` · ισχύ ${p.valid_days} ημέρες` : ''}`;
   const bal = ms.filter(m => m.status !== 'cancelled').reduce((a, m) => a + +m.price, 0) - ps.reduce((a, p) => a + +p.amount, 0);
   const left = cur?.end_date ? Math.round((new Date(cur.end_date + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 864e5) : null;
   const status = !cur ? 'none' : cur.status === 'frozen' ? 'frozen' : !valid ? 'expired'
@@ -3196,6 +3207,12 @@ routes.card = async view => {
     ${bal > 0.009 ? `<div class="card row between nowrap" style="border-color:var(--b-bad);background:var(--bad-soft)">
       <div><b>Υπόλοιπο προς εξόφληση</b><div class="small muted">Εξοφλείται στο γυμναστήριο</div></div>
       <span style="font-size:26px;font-weight:800;color:var(--bad)">${money(bal)}</span></div>` : ''}
+    ${plans.length ? `<h2>Πακέτα γυμναστηρίου</h2><div class="card" style="padding:4px 14px">${plans.map((p, i) => `<div class="row nowrap" style="padding:12px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
+      <div class="grow" style="min-width:0"><b>${esc(p.name)}</b><div class="small muted">${pDur(p)}${p.weekly_limit ? ` · ${p.weekly_limit}×/εβδ.` : ''}</div>
+        ${p.activity_ids?.length ? `<div class="tiny muted">${esc(p.activity_ids.map(a => ctN[a]).filter(Boolean).join(' + '))}</div>` : ''}
+        ${p.description ? `<div class="tiny muted">${esc(p.description)}</div>` : ''}</div>
+      <b style="font-size:18px">${money(p.price)}</b></div>`).join('')}</div>
+      <p class="tiny muted center">Για ανανέωση ή αλλαγή πακέτου μίλησε με το γυμναστήριο ή στείλε μήνυμα.</p>` : ''}
     ${ps.length ? `<h2>Πληρωμές</h2><div class="card" style="padding:4px 14px">${ps.map((p, i) => `<div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
       <div class="grow">${fmtDate(p.paid_on)}<div class="small muted">${METHOD[p.method]}</div></div><b>${money(p.amount)}</b></div>`).join('')}</div>` : ''}`;
 };
