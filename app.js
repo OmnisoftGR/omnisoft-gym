@@ -5,6 +5,8 @@
 const CFG = window.APP_CONFIG || {};
 const app = document.getElementById('app');
 const NOT_CONFIGURED = !CFG.key || CFG.key.includes('ΒΑΛΤΕ');
+// Σύνδεσμος «Ξέχασα τον κωδικό»: το διαβάζουμε πριν το καταναλώσει το Supabase
+try { if (/type=recovery/.test(location.hash + location.search)) sessionStorage.setItem('pw_recovery', '1'); } catch {}
 const sb = NOT_CONFIGURED ? null : window.supabase.createClient(CFG.url, CFG.key);
 const st = { user: null, memberships: [], cur: null, isAdmin: false, charts: [], timers: [], cleanup: [] };
 
@@ -536,7 +538,7 @@ function installHint() {
 }
 
 const routes = {};
-const PARENT = { athlete: 'athletes', program: 'library', log: 'athletes', checkin: 'home', programs: 'library', exercises: 'library', members: 'athletes', team: 'athletes', today: 'home', card: 'home' };
+const PARENT = { athlete: 'athletes', program: 'library', cplan: 'classes', cplans: 'library', log: 'athletes', checkin: 'home', programs: 'library', exercises: 'library', members: 'athletes', team: 'athletes', today: 'home', card: 'home' };
 async function route() {
   destroyCharts(); clearTimers(); $$('.sheet-bg').forEach(x => x.remove());
   const tabs = tabsFor(st.cur);
@@ -562,8 +564,11 @@ window.addEventListener('hashchange', () => { if (st.user && $('#view')) route()
 async function loadProgram(programId) {
   const p = await q(sb.from('programs').select(`id, name, seq, goal, athlete_id, is_template, total_sessions, active, completed_at, notes, class_type_id, class_types(name),
     program_days(id, day_no, name, program_exercises(id, sort_order, sets, reps_min, reps_max, target_weight, target_seconds,
-      auto_progress, notes, exercise_id, exercises(name, animation_code, metric_type, muscle_group, increment_kg)))`).eq('id', programId).single());
+      auto_progress, notes, metric, exercise_id, exercises(name, animation_code, metric_type, muscle_group, increment_kg)))`).eq('id', programId).single());
   p.program_days.sort((a, b) => a.day_no - b.day_no);
+  // Τύπος μέτρησης: του προγράμματος (αν τον άλλαξε ο προπονητής) αλλιώς της άσκησης
+  p.program_days.forEach(d => d.program_exercises.forEach(pe => {
+    pe.exercises = { ...pe.exercises, base_metric: pe.exercises.metric_type, metric_type: pe.metric || pe.exercises.metric_type }; }));
   p.program_days.forEach(d => d.program_exercises.sort((a, b) => a.sort_order - b.sort_order));
   // Κάθε πρόγραμμα είναι μία λίστα ασκήσεων: χρησιμοποιούμε την πρώτη (μοναδική) «ημέρα» και τη φτιάχνουμε αν λείπει
   if (!p.program_days.length) {
@@ -638,8 +643,8 @@ routes.home = async view => {
 
 // Βιβλιοθήκη: ασκήσεις + πρότυπα προγράμματα
 routes.library = async (view, sub) => {
-  sub = sub === 'programs' ? 'programs' : 'exercises';
-  view.innerHTML = `<div class="seg" style="margin-bottom:12px">${[['exercises', 'Ασκήσεις'], ['programs', 'Πρότυπα προγράμματα']].map(([k, l]) =>
+  sub = ['programs', 'cplans'].includes(sub) ? sub : 'exercises';
+  view.innerHTML = `<div class="seg" style="margin-bottom:12px">${[['exercises', 'Ασκήσεις'], ['programs', 'Προγράμματα'], ['cplans', 'Μαθήματα']].map(([k, l]) =>
     `<button data-lib="${k}" class="${k === sub ? 'active' : ''}">${l}</button>`).join('')}</div><div id="libc"></div>`;
   $$('[data-lib]', view).forEach(b => b.onclick = () => location.hash = '#/library/' + b.dataset.lib);
   await routes[sub]($('#libc'));
@@ -943,7 +948,7 @@ async function copyProgram(srcId, athleteId, opts = {}) {
   if (src.exercisesAll.length) await q(sb.from('program_exercises').insert(src.exercisesAll.map((pe, i) => ({
     gym_id: st.cur.gym_id, program_day_id: nd.id, exercise_id: pe.exercise_id, sort_order: i + 1, sets: pe.sets,
     reps_min: pe.reps_min, reps_max: pe.reps_max, target_weight: W[pe.id] ?? pe.target_weight, target_seconds: pe.target_seconds,
-    auto_progress: pe.auto_progress, notes: pe.notes }))));
+    auto_progress: pe.auto_progress, notes: pe.notes, metric: pe.metric || null }))));
   return np.id;
 }
 
@@ -978,17 +983,27 @@ routes.programs = async view => {
   });
 };
 
+// Πολλαπλή επιλογή ασκήσεων: κρατάει τη σειρά που πατήθηκαν (αριθμός στο κουμπί)
 function exercisePicker(exs, onPick) {
-  const groups = groupBy(exs, e => e.muscle_group || 'Άλλο');
-  sheet('Επιλογή άσκησης', `<div class="search">${icon('search', 'sm')}<input id="xs" placeholder="Αναζήτηση"></div>
+  const groups = groupBy(exs, e => e.muscle_group || 'Άλλο'), picked = [];
+  sheet('Επιλογή ασκήσεων', `<div class="search">${icon('search', 'sm')}<input id="xs" placeholder="Αναζήτηση"></div>
     <div id="xl">${[...groups].map(([g, xs]) => `<div data-g><h2 style="margin-top:8px">${esc(g)}</h2>
-      ${xs.map(e => `<button class="card tap list-item" style="width:100%;text-align:left;margin-bottom:8px;padding:8px" data-x="${e.id}" data-n="${esc(e.name.toLowerCase())}">
-        ${Stickman.svg(e.animation_code).replace('class="stick"', 'class="stick" style="width:48px;height:48px"')}<b class="grow">${esc(e.name)}</b>${icon('plus', 'sm')}</button>`).join('')}</div>`).join('')}</div>`,
+      ${xs.map(e => `<button class="card tap list-item pick-ex" style="width:100%;text-align:left;margin-bottom:8px;padding:8px" data-x="${e.id}" data-n="${esc(e.name.toLowerCase())}">
+        ${Stickman.svg(e.animation_code).replace('class="stick"', 'class="stick" style="width:48px;height:48px"')}<b class="grow">${esc(e.name)}</b><span class="pick-no">${icon('plus', 'sm')}</span></button>`).join('')}</div>`).join('')}</div>
+    <div class="pick-bar"><button class="btn block" id="xadd" disabled>Επιλέξτε ασκήσεις</button></div>`,
     (el, close) => {
+      const sync = () => {
+        $$('[data-x]', el).forEach(b => { const k = picked.indexOf(b.dataset.x);
+          b.classList.toggle('picked', k >= 0); $('.pick-no', b).innerHTML = k >= 0 ? `<span class="pick-n">${k + 1}</span>` : icon('plus', 'sm'); });
+        const a = $('#xadd', el); a.disabled = !picked.length;
+        a.textContent = picked.length ? `Προσθήκη ${picked.length} ${picked.length === 1 ? 'άσκησης' : 'ασκήσεων'}` : 'Επιλέξτε ασκήσεις';
+      };
       $('#xs', el).oninput = ev => { const s = ev.target.value.toLowerCase();
         $$('[data-x]', el).forEach(b => b.style.display = b.dataset.n.includes(s) ? '' : 'none');
         $$('[data-g]', el).forEach(g => g.style.display = $$('[data-x]', g).some(b => b.style.display !== 'none') ? '' : 'none'); };
-      $$('[data-x]', el).forEach(b => b.onclick = () => { close(); onPick(exs.find(e => e.id === b.dataset.x)); });
+      $$('[data-x]', el).forEach(b => b.onclick = () => { const k = picked.indexOf(b.dataset.x);
+        if (k >= 0) picked.splice(k, 1); else picked.push(b.dataset.x); sync(); });
+      $('#xadd', el).onclick = () => { if (!picked.length) return; close(); onPick(picked.map(id => exs.find(e => e.id === id))); };
     });
 }
 
@@ -1014,7 +1029,9 @@ routes.program = async (view, programId) => {
   const peBody = pe => {
     const m = pe.exercises.metric_type, ps = PRESETS[m] || PRESETS.reps, hit = ps.some(x => presetMatch(pe, x));
     const f = (k, l, step = 1) => `<div><label class="tiny">${l}</label><input type="number" inputmode="decimal" step="${step}" data-f="${k}" value="${pe[k] ?? ''}"></div>`;
-    return `<div class="chips" style="margin:8px 0 0">${ps.map((x, k) => `<button class="chip ${presetMatch(pe, x) ? 'active' : ''}" data-preset="${k}">${presetLabel(m, x)}</button>`).join('')}
+    const MT = [['reps_weight', 'Επαν. + κιλά'], ['reps', 'Επαναλήψεις'], ['time', 'Χρόνος']];
+    return `<div class="seg mini" data-metric style="margin:8px 0 0">${MT.map(([k, l]) => `<button class="${m === k ? 'active' : ''}" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="chips" style="margin:8px 0 0">${ps.map((x, k) => `<button class="chip ${presetMatch(pe, x) ? 'active' : ''}" data-preset="${k}">${presetLabel(m, x)}</button>`).join('')}
         <button class="chip ${hit ? '' : 'active'}" data-other>Άλλο…</button></div>
       <div class="form-grid pe-custom" style="grid-template-columns:repeat(auto-fit,minmax(70px,1fr));margin-top:8px;${hit ? 'display:none' : ''}">
         ${m === 'time' ? f('sets', 'Σετ') + `<div><label class="tiny">Λεπτά</label><input type="number" inputmode="numeric" min="0" data-t="m" value="${pe.target_seconds ? Math.floor(pe.target_seconds / 60) : ''}"></div>
@@ -1048,7 +1065,7 @@ routes.program = async (view, programId) => {
             <button class="icon-btn" data-mv="1" ${i === d.program_exercises.length - 1 ? 'disabled' : ''} title="Κάτω">${icon('down', 'sm')}</button>
             <button class="icon-btn" data-delpe style="color:var(--bad)" title="Αφαίρεση">${icon('x', 'sm')}</button></div>
           <div class="pe-body">${peBody(pe)}</div></div>`).join('')}
-        <button class="btn ghost block" data-add="${d.id}" style="margin-top:10px">${icon('plus', 'sm')}Προσθήκη άσκησης</button>
+        <button class="btn ghost block" data-add="${d.id}" style="margin-top:10px">${icon('plus', 'sm')}Προσθήκη ασκήσεων</button>
       </div>`).join('')}
     <div class="row" style="gap:8px;margin-top:4px">
       ${p.is_template ? `<button class="btn secondary small grow" id="tplAct">${p.active ? 'Απενεργοποίηση προτύπου' : 'Ενεργοποίηση προτύπου'}</button>`
@@ -1067,6 +1084,9 @@ routes.program = async (view, programId) => {
       Object.assign(pe, patch); q(sb.from('program_exercises').update(patch).eq('id', pe.id)).then(saved);
     });
     $$('[data-auto] button', box).forEach(b => b.onclick = () => upd({ auto_progress: b.dataset.v === '1' }));
+    $$('[data-metric] button', box).forEach(b => b.onclick = async () => { const v = b.dataset.v; if (v === pe.exercises.metric_type) return;
+      pe.exercises.metric_type = v;
+      await upd({ metric: v === pe.exercises.base_metric ? null : v, ...presetPatch(v, (PRESETS[v] || PRESETS.reps)[0]), ...(v === 'reps_weight' ? {} : { target_weight: null }) }); });
     $$('[data-t]', box).forEach(i => i.onchange = () => {
       const mm = num($('[data-t="m"]', box).value) || 0, ss = num($('[data-t="s"]', box).value) || 0, tot = mm * 60 + ss;
       pe.target_seconds = tot || null; q(sb.from('program_exercises').update({ target_seconds: tot || null }).eq('id', pe.id)).then(saved); });
@@ -1086,11 +1106,11 @@ routes.program = async (view, programId) => {
     await Promise.all(list.map((x, k) => q(sb.from('program_exercises').update({ sort_order: k + 1 }).eq('id', x.id))));
     route();
   });
-  $$('[data-add]', view).forEach(b => b.onclick = () => exercisePicker(exs, async ex => {
-    const d = p.program_days.find(x => x.id === b.dataset.add), m = ex.metric_type;
-    await q(sb.from('program_exercises').insert({ gym_id: st.cur.gym_id, program_day_id: d.id, exercise_id: ex.id,
-      sort_order: d.program_exercises.length + 1, ...presetPatch(m, (PRESETS[m] || PRESETS.reps)[0]) }));
-    route();
+  $$('[data-add]', view).forEach(b => b.onclick = () => exercisePicker(exs, async list => {
+    const d = p.program_days.find(x => x.id === b.dataset.add), n0 = d.program_exercises.length;
+    await q(sb.from('program_exercises').insert(list.map((ex, k) => ({ gym_id: st.cur.gym_id, program_day_id: d.id, exercise_id: ex.id,
+      sort_order: n0 + k + 1, ...presetPatch(ex.metric_type, (PRESETS[ex.metric_type] || PRESETS.reps)[0]) }))));
+    toast(list.length === 1 ? 'Προστέθηκε 1 άσκηση' : `Προστέθηκαν ${list.length} ασκήσεις`); route();
   }));
   $('#printP').onclick = () => printProgram(p, athlete);
   const pa = $('#progAct');
@@ -1366,7 +1386,9 @@ routes.settings = async view => {
         <div class="field"><label>Ειδοποίηση «λήγει» πριν από (ημέρες)</label><input name="expiring_days" type="number" min="1" value="${g.expiring_days ?? 7}"></div></div>
       <h3 style="margin-top:8px">Κρατήσεις τμημάτων</h3><div class="form-grid" style="margin-top:8px">
         <div class="field"><label>Ακύρωση από τον αθλητή έως (ώρες πριν)</label><input name="cancel_hours" type="number" min="0" value="${g.cancel_hours ?? 2}"></div>
+        <div class="field"><label>Δωρεάν εκπρόθεσμες ακυρώσεις τον μήνα</label><input name="free_late_cancels" type="number" min="0" max="31" value="${g.free_late_cancels ?? 0}"></div>
         <div class="field"><label>Κρατήσεις έως (ημέρες μπροστά)</label><input name="book_ahead_days" type="number" min="1" max="60" value="${g.book_ahead_days ?? 14}"></div></div>
+      <p class="tiny muted" style="margin:0 0 10px">Ακύρωση μετά το όριο ωρών: χρεώνεται επίσκεψη, εκτός από τις δωρεάν του μήνα. Ο προπονητής επιλέγει πάντα αν θα χρεώσει.</p>
       <label class="check" style="margin:4px 0 14px"><input type="checkbox" name="booking_requires_sub" ${g.booking_requires_sub !== false ? 'checked' : ''}>Κράτηση μόνο με ενεργή συνδρομή</label>
       <button class="btn block">Αποθήκευση</button></form>
     <div class="card small muted">${icon('trend', 'sm')} Οι προτάσεις κιλών ρυθμίζονται ανά άσκηση μέσα στο πρόγραμμα (Αυτόματα / Σταθερά).</div>`;
@@ -1374,7 +1396,7 @@ routes.settings = async view => {
   $('#gf').onsubmit = async e => { e.preventDefault(); const f = e.target, upd = {};
     ['name', 'city', 'phone', 'logo_url', 'address', 'email', 'website'].forEach(k => upd[k] = f[k].value.trim() || null);
     upd.expired_policy = f.expired_policy.value; upd.expiring_days = num(f.expiring_days.value) || 7;
-    upd.cancel_hours = num(f.cancel_hours.value) ?? 2; upd.book_ahead_days = num(f.book_ahead_days.value) || 14; upd.booking_requires_sub = f.booking_requires_sub.checked;
+    upd.cancel_hours = num(f.cancel_hours.value) ?? 2; upd.free_late_cancels = num(f.free_late_cancels.value) ?? 0; upd.book_ahead_days = num(f.book_ahead_days.value) || 14; upd.booking_requires_sub = f.booking_requires_sub.checked;
     await q(sb.from('gyms').update(upd).eq('id', g.id)); toast('Αποθηκεύτηκε'); await loadMe(); shell(); route(); };
 };
 
@@ -1488,7 +1510,7 @@ async function renderWorkout(view, athleteId, source) {
   const cur = {};
   const curOf = ei => { const S = state[ei].sets; if (cur[ei] != null && cur[ei] < S.length) return cur[ei];
     const i = S.findIndex(x => !x.done); return i < 0 ? -1 : i; };
-  const stepOf = pe => ({ w: +pe.exercises.increment_kg || 1, r: 1, s: 5, tm: 1, ts: 5 });
+  const stepOf = pe => ({ w: 0.5, r: 1, s: 5, tm: 1, ts: 5 });
   const setTxt = (x, m) => m === 'time' ? dur(x.s) : m === 'reps_weight' ? `${fmtNum(x.w) || 0} × ${fmtNum(x.r) || 0}` : `${fmtNum(x.r) || 0} επ.`;
   const stepper = (k, v, unit) => `<div class="stepper" data-stp="${k}"><button data-step="-1" aria-label="Λιγότερα">${icon('minus')}</button>
     <label><input inputmode="decimal" readonly data-k="${k}" value="${fmtNum(v)}" aria-label="${unit}"><span>${unit}</span></label>
@@ -1764,7 +1786,7 @@ routes.me = async view => {
     q(sb.rpc('sessions_for', { p_gym: g, p_from: todayISO(), p_to: addDays(todayISO(), 14) })),
     q(sb.from('memberships').select('*').eq('member_id', id).order('start_date', { ascending: false }))]);
   const pr = (stat[0]?.programs || []).find(x => x.id === stat[0]?.next_program_id);
-  const now = Date.now(), up = ss.filter(x => x.my_status === 'booked' && !x.cancelled && new Date(x.ends_at).getTime() > now)
+  const now = Date.now(), up = ss.filter(x => ['booked', 'attended'].includes(x.my_status) && !x.cancelled && new Date(x.ends_at).getTime() > now)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const { cur, valid } = memState(ms);
   const pays = await q(sb.from('payments').select('amount').eq('member_id', id));
@@ -1954,7 +1976,7 @@ routes.progressFull = async view => {
 // =====================================================================
 // Check-in: QR με κάμερα, κάρτα NFC (κινητό/tablet Android), USB RFID, χειροκίνητα
 // =====================================================================
-const METHOD_LBL = { rfid: 'κάρτα', nfc: 'κάρτα', qr: 'QR', manual: 'χωρίς τμήμα', workout: 'προπόνηση', class: 'τμήμα' };
+const METHOD_LBL = { rfid: 'κάρτα', nfc: 'κάρτα', qr: 'QR', manual: 'χωρίς τμήμα', workout: 'προπόνηση', class: 'τμήμα', auto: 'κράτηση', late_cancel: 'εκπρόθεσμη ακύρωση' };
 const hhmm = t => new Date(t).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
 const dayRange = d => { const from = new Date(d + 'T00:00:00'); return [from.toISOString(), new Date(from.getTime() + 864e5).toISOString()]; };
 
@@ -2229,8 +2251,9 @@ routes.classes = async (view, arg) => {
 
 async function sessionSheet(x, after) {
   const g = st.cur.gym_id;
-  const [bk, mem] = await Promise.all([q(sb.from('bookings').select('id, member_id, status, created_at').eq('session_id', x.session_id).order('created_at')),
-    q(sb.from('gym_members').select('id, full_name, is_athlete').eq('gym_id', g).eq('status', 'active').order('full_name'))]);
+  const [bk, mem, plan] = await Promise.all([q(sb.from('bookings').select('id, member_id, status, created_at').eq('session_id', x.session_id).order('created_at')),
+    q(sb.from('gym_members').select('id, full_name, is_athlete').eq('gym_id', g).eq('status', 'active').order('full_name')),
+    q(sb.from('class_plans').select('id').eq('session_id', x.session_id).limit(1))]);
   const names = Object.fromEntries(mem.map(m => [m.id, m.full_name])), live = bk.filter(b => ['booked', 'attended', 'no_show'].includes(b.status));
   const ST = { booked: ['b-info', 'κράτηση'], attended: ['b-ok', 'ήρθε'], no_show: ['b-bad', 'δεν ήρθε'] };
   sheet(`${esc(x.name)} · ${hhmm(x.starts_at)}`, `
@@ -2239,9 +2262,17 @@ async function sessionSheet(x, after) {
       <b class="grow">${esc(names[b.member_id] || '')}</b><span class="badge ${ST[b.status][0]}">${ST[b.status][1]}</span>
       <button class="icon-btn" data-cx="${b.id}" title="Αφαίρεση" aria-label="Αφαίρεση" style="color:var(--bad)">${icon('x', 'sm')}</button></div>`).join('')
       || '<div class="empty">Καμία κράτηση</div>'}
+    <button class="btn block" id="cpS" style="margin-top:12px">${icon('play', 'sm')}${plan[0] ? 'Πρόγραμμα μαθήματος · Έναρξη' : 'Πρόγραμμα μαθήματος'}</button>
     <div class="search" style="margin-top:12px">${icon('plus', 'sm')}<input id="am" placeholder="Προσθήκη αθλητή (όνομα)" autocomplete="off"></div><div id="aml"></div>
     <button class="btn ${x.cancelled ? 'secondary' : 'danger'} block" id="cs" style="margin-top:14px">${x.cancelled ? 'Επαναφορά ώρας' : 'Ακύρωση αυτής της ώρας'}</button>`, (el, close) => {
-    $$('[data-cx]', el).forEach(b => b.onclick = async () => { await q(sb.rpc('cancel_booking', { p_booking: b.dataset.cx })); close(); after(); });
+    $('#cpS', el).onclick = () => { close(); sessionPlan(x); };
+    $$('[data-cx]', el).forEach(b => b.onclick = async () => { const id = b.dataset.cx, ci = await q(sb.rpc('cancel_info', { p_booking: id }));
+      const go = async charge => { const r = await q(sb.rpc('cancel_booking', { p_booking: id, p_charge: charge }));
+        toast(r.charged ? 'Ακυρώθηκε · χρεώθηκε επίσκεψη' : 'Ακυρώθηκε'); close(); after(); };
+      if (!ci.late) return go(false);
+      sheet('Εκπρόθεσμη ακύρωση', `<p>Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν. Να χρεωθεί επίσκεψη;</p>
+        <div class="row"><button class="btn grow" data-ch="0">Χωρίς χρέωση</button><button class="btn danger grow" data-ch="1">Με χρέωση</button></div>`, (e2, c2) => {
+        $$('[data-ch]', e2).forEach(x => x.onclick = () => { c2(); go(x.dataset.ch === '1'); }); }); });
     $('#am', el).oninput = e => { const t = e.target.value.toLowerCase().trim();
       $('#aml', el).innerHTML = !t ? '' : mem.filter(m => m.is_athlete && m.full_name.toLowerCase().includes(t) && !live.some(b => b.member_id === m.id)).slice(0, 6).map(m =>
         `<button class="card tap list-item" data-add="${m.id}" style="width:100%;text-align:left;margin:8px 0 0;padding:8px">${avatar(m.full_name, 'sm', m.id)}<b class="grow">${esc(m.full_name)}</b>${icon('plus', 'sm')}</button>`).join('');
@@ -2252,6 +2283,211 @@ async function sessionSheet(x, after) {
       async () => { await q(sb.from('class_sessions').update({ cancelled: !x.cancelled }).eq('id', x.session_id)); close(); after(); }, !x.cancelled);
   });
 }
+
+// =====================================================================
+// Προγράμματα μαθήματος (ομαδικά): λίστα βημάτων με χρόνο ή επαναλήψεις,
+// προαιρετικά σετ / ξεκούραση / γύρους. Τρέχουν αυτόματα σε οθόνη ή tablet.
+// =====================================================================
+const cpSecs = it => it.mode === 'time' ? (it.seconds || 0) : (it.reps || 0) * 3;   // εκτίμηση: 3″ ανά επανάληψη
+function cpDuration(p, items) {
+  let one = 0;
+  items.forEach((it, i) => { one += it.sets * cpSecs(it) + (it.sets - (i === items.length - 1 ? 1 : 0)) * (it.rest_sec || 0); });
+  return one * p.rounds + (p.rounds - 1) * (p.round_rest || 0);
+}
+const cpItemTxt = it => `${it.sets > 1 ? it.sets + ' × ' : ''}${it.mode === 'time' ? dur(it.seconds || 0) : (it.reps || 0) + ' επαν.'}${it.rest_sec ? ' · ξεκ. ' + dur(it.rest_sec) : ''}`;
+async function loadClassPlan(id) {
+  const p = await q(sb.from('class_plans').select('*, class_types(name, color), class_sessions(starts_at), class_plan_items(*, exercises(animation_code))').eq('id', id).single());
+  p.items = (p.class_plan_items || []).sort((a, b) => a.sort_order - b.sort_order);
+  return p;
+}
+async function copyClassPlan(srcId, extra) {
+  const src = await loadClassPlan(srcId);
+  const np = await q(sb.from('class_plans').insert({ gym_id: st.cur.gym_id, class_type_id: src.class_type_id, name: src.name, rounds: src.rounds,
+    round_rest: src.round_rest, created_by: st.cur.member_id, ...extra }).select('id').single());
+  if (src.items.length) await q(sb.from('class_plan_items').insert(src.items.map((it, i) => ({ gym_id: st.cur.gym_id, plan_id: np.id, sort_order: i + 1,
+    exercise_id: it.exercise_id, title: it.title, mode: it.mode, seconds: it.seconds, reps: it.reps, sets: it.sets, rest_sec: it.rest_sec, notes: it.notes }))));
+  return np.id;
+}
+// Από το μάθημα (Τμήματα → ώρα): άνοιγμα ή δημιουργία προγράμματος
+async function sessionPlan(x) {
+  const ex = await q(sb.from('class_plans').select('id').eq('session_id', x.session_id).limit(1));
+  if (ex[0]) { location.hash = '#/cplan/' + ex[0].id; return; }
+  const tpl = await q(sb.from('class_plans').select('id, name, class_type_id, rounds, class_plan_items(id)').eq('gym_id', st.cur.gym_id).is('session_id', null).order('name'));
+  const mine = tpl.filter(t => t.class_type_id === x.class_type_id), other = tpl.filter(t => t.class_type_id !== x.class_type_id);
+  const row = t => `<button class="card tap list-item" data-tpl="${t.id}" style="width:100%;text-align:left;margin:0 0 8px;padding:10px">
+    <b class="grow">${esc(t.name)}</b><span class="small muted">${t.class_plan_items.length} βήματα${t.rounds > 1 ? ' · ' + t.rounds + ' γύροι' : ''}</span></button>`;
+  sheet(`Πρόγραμμα · ${x.name} ${hhmm(x.starts_at)}`, `
+    <button class="btn block" id="cpNew">${icon('plus', 'sm')}Νέο πρόγραμμα</button>
+    ${tpl.length ? `<h3 style="margin:14px 0 8px">Από πρότυπο</h3>${mine.map(row).join('')}${other.length && mine.length ? '<p class="tiny muted">Άλλα τμήματα</p>' : ''}${other.map(row).join('')}` : ''}`, (el, close) => {
+    const go = id => { close(); location.hash = '#/cplan/' + id; };
+    $('#cpNew', el).onclick = async () => { const p = await q(sb.from('class_plans').insert({ gym_id: st.cur.gym_id, class_type_id: x.class_type_id,
+      session_id: x.session_id, name: `${x.name} ${fmtDate(athDay(x.starts_at))}`, created_by: st.cur.member_id }).select('id').single()); go(p.id); };
+    $$('[data-tpl]', el).forEach(b => b.onclick = async () => go(await copyClassPlan(b.dataset.tpl, { session_id: x.session_id, class_type_id: x.class_type_id })));
+  });
+}
+
+// Βιβλιοθήκη → Μαθήματα: πρότυπα ομαδικών προγραμμάτων
+routes.cplans = async view => {
+  const [ps, cts] = await Promise.all([
+    q(sb.from('class_plans').select('id, name, rounds, round_rest, class_type_id, class_types(name, color), class_plan_items(sets, mode, seconds, reps, rest_sec)')
+      .eq('gym_id', st.cur.gym_id).is('session_id', null).order('name')),
+    q(sb.from('class_types').select('id, name').eq('gym_id', st.cur.gym_id).eq('active', true).order('name'))]);
+  view.innerHTML = `<div class="head-row"><p class="small muted" style="margin:0">Προγράμματα για ομαδικά μαθήματα. Τα ξεκινάτε από Τμήματα → ώρα μαθήματος.</p>
+      <button class="btn small" id="ncp">${icon('plus', 'sm')}Νέο</button></div>
+    ${ps.length ? `<div class="card rows">${ps.map(p => `<a class="mrow tap" href="#/cplan/${p.id}" style="text-decoration:none;color:inherit">
+      <span class="ses-dot" style="background:${esc(p.class_types?.color || 'var(--muted-2)')}"></span>
+      <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(p.name)}</b>
+        <div class="tiny muted">${p.class_types ? esc(p.class_types.name) + ' · ' : ''}${p.class_plan_items.length} βήματα${p.rounds > 1 ? ' · ' + p.rounds + ' γύροι' : ''} · ~${Math.round(cpDuration(p, p.class_plan_items) / 60)}′</div></div>${icon('right', 'sm')}</a>`).join('')}</div>`
+      : `<div class="card empty">${icon('timer')}<p>Κανένα πρότυπο μαθήματος ακόμα.</p></div>`}`;
+  $('#ncp').onclick = () => sheet('Νέο πρότυπο μαθήματος', `<form id="nf"><div class="field"><label>Όνομα</label><input name="n" required placeholder="π.χ. Kick box · Κυκλική"></div>
+    ${cts.length ? `<div class="field"><label>Τμήμα</label><select name="ct"><option value="">—</option>${cts.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>` : ''}
+    <button class="btn block">Δημιουργία</button></form>`, (el, close) => {
+    $('#nf', el).onsubmit = async e => { e.preventDefault(); close();
+      const p = await q(sb.from('class_plans').insert({ gym_id: st.cur.gym_id, name: e.target.n.value.trim(), class_type_id: e.target.ct?.value || null,
+        created_by: st.cur.member_id }).select('id').single());
+      location.hash = '#/cplan/' + p.id; };
+  });
+};
+
+routes.cplan = async (view, id) => {
+  const [p, exs, cts] = await Promise.all([loadClassPlan(id), gymExercises(),
+    q(sb.from('class_types').select('id, name').eq('gym_id', st.cur.gym_id).eq('active', true).order('name'))]);
+  const isTpl = !p.session_id, saved = () => toast('Αποθηκεύτηκε');
+  const back = isTpl ? ['#/library/cplans', 'Μαθήματα'] : ['#/classes', 'Τμήματα'];
+  const itemBody = it => `<div class="seg mini" data-mode style="margin:8px 0 0"><button class="${it.mode === 'time' ? 'active' : ''}" data-v="time">Χρόνος</button>
+      <button class="${it.mode === 'reps' ? 'active' : ''}" data-v="reps">Επαναλήψεις</button></div>
+    <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(64px,1fr));margin-top:8px">
+      <div><label class="tiny">Σετ</label><input type="number" inputmode="numeric" min="1" max="50" data-f="sets" value="${it.sets}"></div>
+      ${it.mode === 'time' ? `<div><label class="tiny">Λεπτά</label><input type="number" inputmode="numeric" min="0" data-t="m" value="${it.seconds ? Math.floor(it.seconds / 60) : ''}"></div>
+        <div><label class="tiny">Δευτ.</label><input type="number" inputmode="numeric" min="0" max="59" data-t="s" value="${it.seconds ? it.seconds % 60 : ''}"></div>`
+        : `<div><label class="tiny">Επαναλήψεις</label><input type="number" inputmode="numeric" min="1" data-f="reps" value="${it.reps ?? ''}"></div>`}
+      <div><label class="tiny">Ξεκούραση (δευτ.)</label><input type="number" inputmode="numeric" min="0" step="5" data-f="rest_sec" value="${it.rest_sec || ''}" placeholder="0"></div></div>`;
+  const draw = () => {
+    const total = cpDuration(p, p.items);
+    view.innerHTML = `
+      <p class="small"><a href="${back[0]}" class="row nowrap" style="gap:2px;text-decoration:none">${icon('left', 'sm')}${esc(back[1])}</a></p>
+      <h1 style="margin-bottom:4px">${esc(p.name)}</h1>
+      <p class="small muted" style="margin-top:0">${p.class_types ? esc(p.class_types.name) : 'Χωρίς τμήμα'}${p.class_sessions ? ' · ' + fmtDateDay(athDay(p.class_sessions.starts_at)) + ' ' + hhmm(p.class_sessions.starts_at) : ' · πρότυπο'} · διάρκεια ~${Math.max(1, Math.round(total / 60))}′</p>
+      <button class="btn block big-play" id="play" ${p.items.length ? '' : 'disabled'}>${icon('play')}Έναρξη μαθήματος</button>
+      <div class="card"><div class="form-grid">
+        <div class="field"><label>Όνομα</label><input data-pf="name" value="${esc(p.name)}"></div>
+        ${isTpl && cts.length ? `<div class="field"><label>Τμήμα</label><select data-pf="class_type_id"><option value="">—</option>${cts.map(c => `<option value="${c.id}" ${c.id === p.class_type_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
+        <div class="field"><label>Γύροι</label><input data-pf="rounds" type="number" min="1" max="50" inputmode="numeric" value="${p.rounds}"></div>
+        <div class="field"><label>Διάλειμμα γύρων (δευτ.)</label><input data-pf="round_rest" type="number" min="0" step="15" inputmode="numeric" value="${p.round_rest || ''}" placeholder="0"></div></div>
+        <p class="tiny muted" style="margin:6px 0 0">Με 1 γύρο το πρόγραμμα γίνεται μία φορά. Με περισσότερους, όλη η λίστα επαναλαμβάνεται.</p></div>
+      <div class="card"><b>Βήματα <span class="muted small">${p.items.length}</span></b>
+        ${p.items.map((it, i) => `<div data-it="${it.id}" style="padding:12px 0;border-top:1px solid var(--line);margin-top:${i ? 0 : 10}px">
+          <div class="row nowrap"><span class="pick-n" style="background:var(--muted-2)">${i + 1}</span>
+            ${it.exercises?.animation_code ? `<span class="stick-btn">${Stickman.svg(it.exercises.animation_code).replace('class="stick"', 'class="stick" style="width:40px;height:40px"')}</span>` : ''}
+            <input class="grow" data-title value="${esc(it.title)}" style="min-width:0">
+            <button class="icon-btn" data-mv="-1" ${i === 0 ? 'disabled' : ''} title="Πάνω">${icon('up', 'sm')}</button>
+            <button class="icon-btn" data-mv="1" ${i === p.items.length - 1 ? 'disabled' : ''} title="Κάτω">${icon('down', 'sm')}</button>
+            <button class="icon-btn" data-del style="color:var(--bad)" title="Αφαίρεση">${icon('x', 'sm')}</button></div>
+          <div class="it-body">${itemBody(it)}</div></div>`).join('')}
+        <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" id="addEx">${icon('plus', 'sm')}Ασκήσεις</button>
+          <button class="btn ghost grow" id="addFree">${icon('plus', 'sm')}Ελεύθερο βήμα</button></div>
+        <p class="tiny muted" style="margin:6px 0 0">Ελεύθερο βήμα: π.χ. «Ζέσταμα», «Σχοινάκι», «Shadow boxing». Με επαναλήψεις η οθόνη περιμένει να πατήσετε «Επόμενο».</p></div>
+      <div class="row" style="gap:8px">${isTpl ? '' : `<button class="btn secondary small grow" id="asTpl">Ως πρότυπο</button>`}
+        <button class="btn ghost small grow" id="delP" style="color:var(--bad)">${icon('x', 'sm')}Διαγραφή</button></div>`;
+    bind();
+  };
+  const reorder = async () => { await Promise.all(p.items.map((x, k) => q(sb.from('class_plan_items').update({ sort_order: k + 1 }).eq('id', x.id)))); };
+  const bind = () => {
+    $$('[data-pf]', view).forEach(i => i.onchange = async () => {
+      const k = i.dataset.pf, v = i.type === 'number' ? (num(i.value) ?? (k === 'rounds' ? 1 : 0)) : (i.value.trim() || (k === 'name' ? p.name : null));
+      p[k] = v; await q(sb.from('class_plans').update({ [k]: v }).eq('id', p.id)); saved(); if (k !== 'name' && k !== 'class_type_id') draw(); });
+    $$('[data-it]', view).forEach(box => {
+      const it = p.items.find(x => x.id === box.dataset.it);
+      const upd = async (patch, redraw) => { Object.assign(it, patch); await q(sb.from('class_plan_items').update(patch).eq('id', it.id)); saved(); if (redraw) draw(); };
+      $('[data-title]', box).onchange = e => upd({ title: e.target.value.trim() || it.title });
+      $$('[data-mode] button', box).forEach(b => b.onclick = () => b.dataset.v !== it.mode &&
+        upd(b.dataset.v === 'time' ? { mode: 'time', seconds: it.seconds || 45 } : { mode: 'reps', reps: it.reps || 10 }, true));
+      $$('[data-f]', box).forEach(i => i.onchange = () => { const k = i.dataset.f;
+        upd({ [k]: k === 'sets' ? Math.max(1, num(i.value) || 1) : k === 'rest_sec' ? (num(i.value) || 0) : num(i.value) }); });
+      $$('[data-t]', box).forEach(i => i.onchange = () => { const t = (num($('[data-t="m"]', box).value) || 0) * 60 + (num($('[data-t="s"]', box).value) || 0);
+        upd({ seconds: t || 30 }); });
+      $('[data-del]', box).onclick = async () => { await q(sb.from('class_plan_items').delete().eq('id', it.id)); p.items.splice(p.items.indexOf(it), 1); await reorder(); draw(); };
+      $$('[data-mv]', box).forEach(b => b.onclick = async () => { const i = p.items.indexOf(it), j = i + +b.dataset.mv;
+        [p.items[i], p.items[j]] = [p.items[j], p.items[i]]; await reorder(); draw(); });
+    });
+    const addItems = async rows => {
+      const ins = await q(sb.from('class_plan_items').insert(rows.map((r, k) => ({ gym_id: st.cur.gym_id, plan_id: p.id, sort_order: p.items.length + k + 1, sets: 1, rest_sec: 15, ...r })))
+        .select('*, exercises(animation_code)'));
+      p.items.push(...ins.sort((a, b) => a.sort_order - b.sort_order)); draw(); };
+    $('#addEx').onclick = () => exercisePicker(exs, list => addItems(list.map(ex => ({ exercise_id: ex.id, title: ex.name, mode: 'time', seconds: 45 }))));
+    $('#addFree').onclick = () => sheet('Ελεύθερο βήμα', `<form id="ff"><div class="field"><label>Τίτλος</label><input name="t" required placeholder="π.χ. Ζέσταμα"></div>
+      <button class="btn block">Προσθήκη</button></form>`, (el, close) => {
+      $('#ff', el).onsubmit = e => { e.preventDefault(); close(); addItems([{ title: e.target.t.value.trim(), mode: 'time', seconds: 60, rest_sec: 0 }]); }; });
+    $('#play').onclick = () => classPlayer(p);
+    const at = $('#asTpl');
+    if (at) at.onclick = () => sheet('Αποθήκευση ως πρότυπο', `<form id="tn"><div class="field"><label>Όνομα προτύπου</label>
+        <input name="n" required value="${esc(p.class_types?.name || p.name)}"></div><button class="btn block">Αποθήκευση</button></form>`, (el, close) => {
+      $('#tn', el).onsubmit = async e => { e.preventDefault(); close();
+        await copyClassPlan(p.id, { session_id: null, name: e.target.n.value.trim() }); toast('Αποθηκεύτηκε στη Βιβλιοθήκη → Μαθήματα'); }; });
+    $('#delP').onclick = () => confirmSheet('Διαγραφή', `«${p.name}»: διαγράφεται με όλα τα βήματα.`, 'Διαγραφή', async () => {
+      await q(sb.from('class_plans').delete().eq('id', p.id)); toast('Διαγράφηκε'); location.hash = back[0]; }, true);
+  };
+  draw();
+};
+
+// Αυτόματη εκτέλεση σε πλήρη οθόνη (tablet / τηλεόραση): αντίστροφη μέτρηση, ήχοι, παύση, επόμενο/προηγούμενο
+function classPlayer(p) {
+  const items = p.items, steps = [{ kind: 'ready', sec: 10 }];
+  for (let r = 1; r <= p.rounds; r++) items.forEach((it, i) => {
+    for (let k = 1; k <= it.sets; k++) {
+      steps.push({ kind: 'work', it, r, k, sec: it.mode === 'time' ? it.seconds || 30 : null });
+      const lastInRound = i === items.length - 1 && k === it.sets, lastAll = lastInRound && r === p.rounds;
+      if (lastInRound && !lastAll && p.round_rest) steps.push({ kind: 'rrest', sec: p.round_rest, r });
+      else if (!lastAll && it.rest_sec) steps.push({ kind: 'rest', sec: it.rest_sec });
+    }
+  });
+  steps.push({ kind: 'done' });
+  const nextWork = i => steps.slice(i + 1).find(s => s.kind === 'work');
+  let idx = 0, left = steps[0].sec, paused = false, last = performance.now(), lock = null, beeped = -1;
+  const el = document.createElement('div'); el.className = 'player';
+  document.body.appendChild(el);
+  try { el.requestFullscreen?.().catch(() => {}); } catch {}
+  try { navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => {}); } catch {}
+  const totalWork = steps.filter(s => s.kind === 'work').length;
+  const render = () => {
+    const s = steps[idx], nw = nextWork(idx), doneN = steps.slice(0, idx).filter(x => x.kind === 'work').length;
+    const head = s.kind === 'work' ? esc(s.it.title) : s.kind === 'ready' ? 'Ετοιμαστείτε' : s.kind === 'rrest' ? 'Διάλειμμα γύρου' : s.kind === 'rest' ? 'Ξεκούραση' : 'Τέλος! 💪';
+    const sub = s.kind === 'work' ? [p.rounds > 1 ? `Γύρος ${s.r}/${p.rounds}` : '', s.it.sets > 1 ? `Σετ ${s.k}/${s.it.sets}` : ''].filter(Boolean).join(' · ')
+      : s.kind === 'rrest' ? `Ακολουθεί γύρος ${s.r + 1}/${p.rounds}` : s.kind === 'done' ? esc(p.name) : '';
+    const big = s.kind === 'done' ? '' : s.sec == null ? `${s.it.reps || ''}<small>επαναλήψεις</small>` : fmtTime(Math.max(0, Math.ceil(left)));
+    el.className = 'player ' + s.kind + (paused ? ' paused' : '');
+    el.innerHTML = `<div class="pl-top"><span>${esc(p.name)}</span><span>${doneN}/${totalWork}</span>
+        <button class="pl-x" data-a="x" aria-label="Έξοδος">${icon('x')}</button></div>
+      <div class="pl-bar"><i style="width:${100 * doneN / totalWork}%"></i></div>
+      <div class="pl-main">
+        ${s.kind === 'work' && s.it.exercises?.animation_code ? `<div class="pl-stick">${Stickman.svg(s.it.exercises.animation_code, true)}</div>` : ''}
+        <div class="pl-txt"><div class="pl-head">${head}</div>${sub ? `<div class="pl-sub">${sub}</div>` : ''}
+          <div class="pl-big">${big}</div>
+          ${s.kind !== 'done' && nw && (s.kind !== 'work' || nw !== s) ? `<div class="pl-next">Επόμενο: <b>${esc(nw.it.title)}</b> · ${nw.sec ? dur(nw.sec) : (nw.it.reps || '') + ' επαν.'}</div>` : ''}
+          ${paused ? '<div class="pl-paused">ΠΑΥΣΗ</div>' : ''}</div></div>
+      <div class="pl-ctl">${s.kind === 'done' ? `<button class="btn big" data-a="x">Κλείσιμο</button>` : `
+        <button class="pl-b" data-a="prev" aria-label="Προηγούμενο">${icon('left')}</button>
+        <button class="pl-b main" data-a="pause" aria-label="Παύση">${paused ? icon('play') : IC_PAUSE}</button>
+        <button class="pl-b" data-a="next" aria-label="Επόμενο">${icon('right')}</button>`}</div>`;
+  };
+  const go = i => { idx = Math.max(0, Math.min(steps.length - 1, i)); left = steps[idx].sec ?? 0; beeped = -1;
+    const k = steps[idx].kind; if (k === 'work') { beep(false); } else if (k === 'done') { beep(true); setTimeout(() => beep(true), 250); } render(); };
+  const close = () => { clearInterval(tm); window.removeEventListener('keydown', key); window.removeEventListener('hashchange', close);
+    try { lock?.release(); } catch {} try { document.fullscreenElement && document.exitFullscreen(); } catch {} el.remove(); };
+  const act = a => { if (a === 'x') close(); else if (a === 'pause') { paused = !paused; render(); } else if (a === 'next') go(idx + 1); else if (a === 'prev') go(idx - 1); };
+  el.onclick = e => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a); };
+  const key = e => { if (e.key === ' ') { e.preventDefault(); act('pause'); } else if (e.key === 'ArrowRight') act('next'); else if (e.key === 'ArrowLeft') act('prev'); else if (e.key === 'Escape') act('x'); };
+  window.addEventListener('keydown', key); window.addEventListener('hashchange', close);
+  const tm = setInterval(() => {
+    const now = performance.now(), dt = (now - last) / 1000; last = now;
+    const s = steps[idx]; if (paused || s.sec == null || s.kind === 'done') return;
+    left -= dt; const c = Math.ceil(left);
+    if (c <= 3 && c >= 1 && c !== beeped) { beeped = c; beep(true); }
+    if (left <= 0) go(idx + 1); else { const b = $('.pl-big', el); if (b) b.textContent = fmtTime(c); }
+  }, 200);
+  render();
+}
+const IC_PAUSE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
 
 // Ωράρια: δραστηριότητες και οι ώρες τους. Δύο ματιές: ανά δραστηριότητα ή ανά ημέρα.
 async function classSetup(view) {
@@ -2277,7 +2513,7 @@ async function classSetup(view) {
     if (mode === 'act') {
       V.innerHTML = `<p class="small muted" style="margin-top:0">Πατήστε μια ώρα για να αλλάξετε ημέρες ή ώρα. Μία αλλαγή περνάει σε όλες τις επιλεγμένες ημέρες.</p>` + (types.map(t => `
         <div class="card" style="border-left:4px solid ${esc(t.color)}${t.active ? '' : ';opacity:.6'}">
-          <div class="row between nowrap"><div style="min-width:0"><b>${esc(t.name)}</b> <span class="badge ${t.kind === 'group' ? 'b-info' : 'b-brand'}">${t.kind === 'group' ? 'Με θέσεις' : 'Personal 1-1'}</span>${t.has_program ? ' <span class="badge b-ok">Με πρόγραμμα</span>' : ''}
+          <div class="row between nowrap"><div style="min-width:0"><b>${esc(t.name)}</b> <span class="badge ${t.kind === 'group' ? 'b-info' : 'b-brand'}">${t.kind === 'group' ? 'Με θέσεις' : 'Personal 1-1'}</span>${t.has_program ? ' <span class="badge b-ok">Με πρόγραμμα</span>' : ''}${t.auto_attend ? ' <span class="badge b-muted">Αυτόματη παρουσία</span>' : ''}
             ${t.active ? '' : '<span class="badge b-muted">ανενεργό</span>'}
             <div class="small muted">${t.kind === 'group' ? t.capacity + ' θέσεις · ' : ''}${t.duration_min}′${t.coach_id ? ' · ' + esc(cName[t.coach_id] || '') : ''}${t.dropin_price != null ? ' · μεμονωμένη ' + money(t.dropin_price) : ''}</div></div>
             <button class="icon-btn" data-et="${t.id}" title="Ρυθμίσεις δραστηριότητας" aria-label="Ρυθμίσεις δραστηριότητας">${icon('edit', 'sm')}</button></div>
@@ -2367,6 +2603,8 @@ async function classSetup(view) {
         <div class="field"><label>Τιμή μεμονωμένης (€)</label><input name="dropin_price" type="number" step="0.5" min="0" inputmode="decimal" value="${t.dropin_price ?? ''}" placeholder="—"></div></div>
       <label class="check" style="margin:4px 0 4px"><input type="checkbox" name="has_program" ${t.has_program ? 'checked' : ''}>Με πρόγραμμα ασκήσεων</label>
       <p class="tiny muted" style="margin:0 0 10px">Π.χ. Gym, Calisthenics, Personal. Χωρίς πρόγραμμα (Kick box, Pilates) ο αθλητής δεν καταγράφει τίποτα: μετράει η παρουσία.</p>
+      <label class="check" style="margin:4px 0 4px"><input type="checkbox" name="auto_attend" ${t.auto_attend ? 'checked' : ''}>Αυτόματη παρουσία</label>
+      <p class="tiny muted" style="margin:0 0 10px">Όποιος κλείνει θέση μετράει ότι ήρθε και χρεώνεται η επίσκεψη. Δεν χρειάζεται να παίρνετε παρουσίες.</p>
       <div class="field"><label>Προπονητής</label><select name="coach_id"><option value="">—</option>${coaches.map(c => `<option value="${c.id}" ${c.id === t.coach_id ? 'selected' : ''}>${esc(c.full_name)}</option>`).join('')}</select></div>
       ${isNew ? '' : `<label class="check" style="margin:4px 0 12px"><input type="checkbox" name="active" ${t.active ? 'checked' : ''}>Ενεργό</label>`}
       <button class="btn block">Αποθήκευση</button></form>`, (el, close) => {
@@ -2374,7 +2612,7 @@ async function classSetup(view) {
       $$('#kind button', el).forEach(b => b.onclick = () => { kind = b.dataset.k; $$('#kind button', el).forEach(x => x.classList.toggle('active', x === b)); syncKind(); });
       $('#tf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
         const row = { name: f.name.value.trim(), kind, capacity: kind === 'group' ? num(f.capacity.value) || 1 : 1, duration_min: num(f.duration_min.value) || 60,
-          color: f.color.value, coach_id: f.coach_id.value || null, active: isNew ? true : f.active.checked, dropin_price: num(f.dropin_price.value), has_program: f.has_program.checked };
+          color: f.color.value, coach_id: f.coach_id.value || null, active: isNew ? true : f.active.checked, dropin_price: num(f.dropin_price.value), has_program: f.has_program.checked, auto_attend: f.auto_attend.checked };
         await q(isNew ? sb.from('class_types').insert({ ...row, gym_id: g }) : sb.from('class_types').update(row).eq('id', t.id));
         close(); route(); };
     });
@@ -2390,12 +2628,12 @@ routes.book = async view => {
   const ahead = Math.min(28, gy?.book_ahead_days || 14);
   let sel = todayISO(), ss = [], fAct = '';
   view.innerHTML = `<h1>Κλείσε ραντεβού ${help('book')}</h1><div id="mine"></div><div id="strip"></div><div id="acts"></div><div id="list"></div>
-    <p class="tiny muted center">Ακύρωση έως ${gy?.cancel_hours ?? 2} ώρες πριν.</p>`;
+    <p class="tiny muted center">Δωρεάν ακύρωση έως ${gy?.cancel_hours ?? 2} ώρες πριν.</p>`;
   const load = async () => { ss = await q(sb.rpc('sessions_for', { p_gym: g, p_from: todayISO(), p_to: addDays(todayISO(), ahead) })); draw(); };
   const act = async (fn, args, msg) => { try { const r = await q(sb.rpc(fn, args)); toast(msg(r)); await load(); } catch {} };
   const mine = x => ['booked', 'attended'].includes(x.my_status);
   const draw = () => {
-    const now = Date.now(), up = ss.filter(x => x.my_status === 'booked' && !x.cancelled && new Date(x.ends_at).getTime() > now);
+    const now = Date.now(), up = ss.filter(x => ['booked', 'attended'].includes(x.my_status) && !x.cancelled && new Date(x.ends_at).getTime() > now);
     $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="card" style="padding:4px 14px">${up.map((x, i) => `
       <div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-dot" style="background:${esc(x.color)}"></span>
         <div class="grow"><b>${esc(x.name)}</b><div class="small muted">${fmtDateDay(athDay(x.starts_at))} · ${hhmm(x.starts_at)}</div></div>
@@ -2425,8 +2663,12 @@ routes.book = async view => {
     $$('#strip [data-day]').forEach(b => b.onclick = () => { sel = b.dataset.day; draw(); });
     $$('#acts [data-act]').forEach(b => b.onclick = () => { fAct = b.dataset.act; draw(); });
     $$('[data-book]', view).forEach(b => b.onclick = () => act('book_session', { p_session: b.dataset.book }, () => 'Η θέση σας κλείστηκε ✓'));
-    $$('[data-cancel]', view).forEach(b => b.onclick = () => confirmSheet('Ακύρωση κράτησης', 'Να ακυρωθεί η κράτηση;', 'Ακύρωση κράτησης',
-      () => act('cancel_booking', { p_booking: b.dataset.cancel }, () => 'Η κράτηση ακυρώθηκε'), true));
+    $$('[data-cancel]', view).forEach(b => b.onclick = async () => { let ci; try { ci = await q(sb.rpc('cancel_info', { p_booking: b.dataset.cancel })); } catch { return; }
+      const txt = !ci.late ? 'Να ακυρωθεί η κράτηση;'
+        : ci.charge ? `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν, οπότε θα χρεωθεί μία επίσκεψη.`
+        : `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν. Δεν θα χρεωθείς: σου μένουν ${ci.free_left} ${ci.free_left === 1 ? 'δωρεάν ακύρωση' : 'δωρεάν ακυρώσεις'} αυτόν τον μήνα.`;
+      confirmSheet('Ακύρωση κράτησης', txt, ci.charge ? 'Ακύρωση με χρέωση' : 'Ακύρωση κράτησης',
+        () => act('cancel_booking', { p_booking: b.dataset.cancel }, r => r.charged ? 'Ακυρώθηκε · χρεώθηκε επίσκεψη' : 'Η κράτηση ακυρώθηκε'), true); });
   };
   await load();
 };
@@ -3364,7 +3606,8 @@ function syncDisplayName() {
   try {
     const ms = st.memberships || [];
     const role = m => m.is_owner ? 'ιδιοκτήτης' : m.is_coach ? 'προπονητής' : 'αθλητής';
-    const name = (ms[0] && ms[0].full_name) || '';
+    const main = ms.find(m => m.is_owner) || ms.find(m => m.is_coach) || ms[0];
+    const name = (main && main.full_name) || '';
     const label = (st.isAdmin ? 'Διαχειριστής · ' : '') + (ms.length ? `${name} · ${ms.map(m => `${m.gym_name} (${role(m)})`).join(', ')}` : st.user.email);
     const md = st.user.user_metadata || {};
     if (md.display_name !== label) sb.auth.updateUser({ data: { display_name: label, full_name: name || md.full_name || '' } }).catch(() => {});
@@ -3375,7 +3618,8 @@ async function start() {
   if (NOT_CONFIGURED) return renderConfigMissing();
   const { data } = await sb.auth.getSession();
   st.user = data.session?.user || null;
-  if (!st.user) return renderAuth();
+  if (!st.user) { try { sessionStorage.removeItem('pw_recovery'); } catch {} return renderAuth(); }
+  if (needsNewPassword()) return renderNewPassword();
   try { await loadMe(); } catch { return; }
   if (!(await privacyAccepted())) return renderPrivacy();
   syncDisplayName(); syncPush();
@@ -3390,13 +3634,31 @@ async function start() {
   if (st.cur && st.cur.gym_status !== 'active' && !st.isAdmin && !st.memberships.some(m => m.gym_status === 'active')) return renderPending();
   shell(); route();
 }
+function needsNewPassword() { try { return sessionStorage.getItem('pw_recovery') === '1'; } catch { return false; } }
+// Νέος κωδικός μετά από «Ξέχασα τον κωδικό»: ολόκληρη οθόνη, δεν κλείνει μέχρι να αλλάξει ο κωδικός
+function renderNewPassword() {
+  applyTheme(null);
+  app.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="npForm">${authLogo()}
+    <h1>Νέος κωδικός</h1><p class="small muted">${esc(st.user?.email || '')}</p>
+    <div class="field"><label>Νέος κωδικός</label><input type="password" name="p1" minlength="6" required autocomplete="new-password"></div>
+    <div class="field"><label>Επανάληψη κωδικού</label><input type="password" name="p2" minlength="6" required autocomplete="new-password"></div>
+    <button class="btn block">Αποθήκευση κωδικού</button>
+    <p class="small center" style="margin-top:14px"><button type="button" class="link-btn" id="npOut">Ακύρωση</button></p>
+  </form></div>`;
+  $('#npOut').onclick = () => { try { sessionStorage.removeItem('pw_recovery'); } catch {} sb.auth.signOut(); };
+  $('#npForm').onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    if (f.p1.value !== f.p2.value) return toast('Οι κωδικοί δεν ταιριάζουν', true);
+    const b = $('button.btn', f); b.disabled = true;
+    try { await q(sb.auth.updateUser({ password: f.p1.value }));
+      try { sessionStorage.removeItem('pw_recovery'); } catch {}
+      toast('Ο κωδικός άλλαξε'); await start(); } catch { b.disabled = false; }
+  };
+}
 if (sb) sb.auth.onAuthStateChange((ev, session) => {
   const uid = session?.user?.id || null;
+  if (ev === 'PASSWORD_RECOVERY') { try { sessionStorage.setItem('pw_recovery', '1'); } catch {} st.user = session?.user || st.user; setTimeout(start, 0); return; }
   if ((ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') && uid !== (st.user?.id || null)) setTimeout(start, 0);
-  if (ev === 'PASSWORD_RECOVERY') setTimeout(() => sheet('Νέος κωδικός', `<form id="pw"><div class="field"><label>Νέος κωδικός</label>
-    <input type="password" name="p" minlength="6" required autocomplete="new-password"></div><button class="btn block">Αλλαγή</button></form>`, (el, close) => {
-    $('#pw', el).onsubmit = async e => { e.preventDefault(); try { await q(sb.auth.updateUser({ password: e.target.p.value })); close(); toast('Ο κωδικός άλλαξε'); } catch {} };
-  }), 0);
 });
 start();
 })();

@@ -556,3 +556,40 @@ button.hist-row { cursor: pointer; }
 .pick-list .picked { background: var(--brand-soft); border-radius: 10px; }
 .pick-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: inline-flex; align-items: center; justify-content: center; color: var(--brand); flex: none; }
 .picked .pick-dot { border-color: var(--brand); }
+
+/* Πολλαπλή επιλογή ασκήσεων */
+.pick-ex.picked { outline: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
+.pick-n { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 13px;
+  background: var(--brand); color: #fff; font-weight: 700; font-size: 14px; padding: 0 6px; }
+.pick-bar { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); background: var(--card); padding: 10px 0 calc(20px + env(safe-area-inset-bottom)); margin-top: 6px; box-shadow: 0 -8px 12px -8px rgba(0,0,0,.15); }
+
+/* Πρόγραμμα μαθήματος */
+.big-play { font-size: 18px; padding: 16px; margin: 6px 0 14px; }
+.player { position: fixed; inset: 0; z-index: 1000; background: #0b0f14; color: #fff; display: flex; flex-direction: column;
+  padding: calc(12px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); user-select: none; }
+.player.work { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--brand) 55%, #0b0f14), #0b0f14 75%); }
+.player.rest, .player.rrest { background: radial-gradient(circle at 50% 30%, #0f5132, #0b0f14 75%); }
+.player.ready { background: radial-gradient(circle at 50% 30%, #6b4e00, #0b0f14 75%); }
+.player .i { stroke: currentColor; }
+.pl-top { display: flex; align-items: center; gap: 12px; font-size: 16px; opacity: .85; }
+.pl-top span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-x { background: rgba(255,255,255,.12); border: 0; color: #fff; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; }
+.pl-bar { height: 6px; background: rgba(255,255,255,.15); border-radius: 3px; margin: 10px 0; overflow: hidden; }
+.pl-bar i { display: block; height: 100%; background: #fff; transition: width .3s; }
+.pl-main { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4vw; text-align: center; min-height: 0; }
+.pl-stick { width: min(34vw, 46vh); }
+.pl-stick .stick, .pl-stick .stick.big { width: 100%; height: auto; aspect-ratio: 1; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
+.pl-stick .stick line, .pl-stick .stick polyline { stroke: #fff; }
+.pl-stick .stick .ground { stroke: rgba(255,255,255,.25); }
+.pl-head { font-size: clamp(28px, 6vw, 72px); font-weight: 800; line-height: 1.1; }
+.pl-sub { font-size: clamp(16px, 2.6vw, 30px); opacity: .8; margin-top: 6px; }
+.pl-big { font-size: clamp(80px, 20vw, 240px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin: 2vh 0; }
+.pl-big small { display: block; font-size: clamp(16px, 2.6vw, 30px); font-weight: 600; opacity: .8; }
+.pl-next { font-size: clamp(16px, 2.4vw, 28px); opacity: .8; }
+.pl-paused { margin-top: 10px; font-size: clamp(18px, 3vw, 34px); font-weight: 800; letter-spacing: .2em; color: #ffd54a; }
+.pl-ctl { display: flex; justify-content: center; align-items: center; gap: 24px; }
+.pl-b { width: 72px; height: 72px; border-radius: 36px; border: 0; background: rgba(255,255,255,.14); color: #fff; display: flex; align-items: center; justify-content: center; }
+.pl-b.main { width: 96px; height: 96px; border-radius: 48px; background: #fff; color: #0b0f14; }
+.pl-b .i { width: 34px; height: 34px; }
+.player .btn.big { font-size: 20px; padding: 16px 40px; }
+@media (orientation: portrait) { .pl-main { flex-direction: column; gap: 2vh; } .pl-stick { width: min(60vw, 30vh); } }
