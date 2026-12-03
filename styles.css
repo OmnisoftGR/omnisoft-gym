@@ -593,3 +593,14 @@ button.hist-row { cursor: pointer; }
 .pl-b .i { width: 34px; height: 34px; }
 .player .btn.big { font-size: 20px; padding: 16px 40px; }
 @media (orientation: portrait) { .pl-main { flex-direction: column; gap: 2vh; } .pl-stick { width: min(60vw, 30vh); } }
+
+/* Αξιολόγηση προπόνησης */
+.fb-btn { flex: none; width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface-2); font-size: 20px; line-height: 1; color: var(--muted); }
+.fb-btn.on { border-color: var(--brand); background: var(--card); }
+.fb-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fb-opt, .feel { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink); font-size: 12px; }
+.fb-opt span, .feel span { font-size: 28px; line-height: 1; }
+.fb-opt.on, .feel.on { border-color: var(--brand); outline: 2px solid var(--brand); background: var(--card); }
+.feel-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+.feel { font-size: 11px; padding: 8px 2px; text-align: center; }

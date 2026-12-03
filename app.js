@@ -175,8 +175,19 @@ function showExercise(name, code, sub) {
 const metricLabel = { reps_weight: 'Επαναλήψεις & κιλά', reps: 'Επαναλήψεις', time: 'Χρόνος', distance: 'Απόσταση' };
 const statusInfo = {
   increase: ['b-ok', 'Αύξηση'], hold: ['b-muted', 'Ίδια κιλά'], deload: ['b-warn', 'Επιστροφή'],
-  decrease: ['b-bad', 'Μείωση'], stall: ['b-warn', 'Στασιμότητα'], new: ['b-info', 'Νέα']
+  decrease: ['b-bad', 'Μείωση'], stall: ['b-warn', 'Στασιμότητα'], new: ['b-info', 'Νέα'], pain: ['b-bad', 'Πόνος']
 };
+// Αξιολόγηση προπόνησης από τον αθλητή
+const FEEL = [[1, '😌', 'Πολύ εύκολη'], [2, '🙂', 'Εύκολη'], [3, '😐', 'Κανονική'], [4, '😤', 'Δύσκολη'], [5, '🥵', 'Πολύ δύσκολη']];
+const FTAGS = [['pain', '🤕', 'Πόνος / ενόχληση'], ['tired', '😴', 'Κούραση'], ['energy', '💪', 'Γεμάτος ενέργεια']];
+const PAIN_AREAS = ['Ώμος', 'Αγκώνας', 'Καρπός', 'Αυχένας', 'Μέση', 'Ισχίο', 'Γόνατο', 'Αστράγαλος', 'Άλλο'];
+const EXFB = { easy: ['👍', 'Εύκολη'], hard: ['😤', 'Δύσκολη'], pain: ['🤕', 'Πόνος'] };
+function feedbackLine(s) {   // σύντομη γραμμή για ιστορικό / προπονητή
+  const f = FEEL.find(x => x[0] === s.feel), parts = [];
+  if (f) parts.push(f[1] + ' ' + f[2]);
+  (s.tags || []).forEach(t => { const x = FTAGS.find(y => y[0] === t); if (x) parts.push(x[1] + ' ' + x[2] + (t === 'pain' && s.pain_areas?.length ? ': ' + s.pain_areas.join(', ') : '')); });
+  return parts.join(' · ');
+}
 function targetText(pe) {
   if (pe.target_seconds) return pe.sets > 1 ? `${pe.sets} × ${dur(pe.target_seconds)}` : dur(pe.target_seconds);
   const r = pe.reps_min && pe.reps_max && pe.reps_min !== pe.reps_max ? `${pe.reps_min}–${pe.reps_max}` : (pe.reps_max || pe.reps_min || '');
@@ -607,12 +618,17 @@ routes.home = async view => {
     q(sb.rpc('sessions_for', { p_gym: g, p_from: todayISO(), p_to: todayISO() })),
     q(sb.from('attendance').select('member_id').eq('gym_id', g).gte('checked_in_at', f).lt('checked_in_at', t)),
     q(sb.from('attendance').select('member_id, class_types(has_program)').eq('gym_id', g).gte('checked_in_at', new Date(Date.now() - 28 * 864e5).toISOString()).not('class_type_id', 'is', null))]);
+  const pains = await q(sb.from('workout_sessions').select('athlete_id, performed_on, pain_areas, ex_feedback, notes').eq('gym_id', g)
+    .gte('performed_on', addDays(todayISO(), -7)).contains('tags', ['pain']).order('performed_on', { ascending: false })).catch(() => []);
+  const painBy = new Map(); pains.forEach(x => { if (!painBy.has(x.athlete_id)) painBy.set(x.athlete_id, x); });
   const F = Object.fromEntries(flags.map(x => [x.athlete_id, x])), SS = Object.fromEntries(subs.map(x => [x.member_id, x]));
   // Χωρίς πρόγραμμα: μόνο όσοι ήρθαν σε δραστηριότητα με πρόγραμμα (π.χ. gym) τις τελευταίες 4 εβδομάδες
   const needsProg = new Set(pa.filter(a => a.class_types?.has_program).map(a => a.member_id));
   const live = ses.filter(x => !x.cancelled && (x.booked || x.kind === 'group'));
   const came = new Set(att.map(a => a.member_id)).size;
   const G = [
+    ['pain', 'Ανέφεραν πόνο (7 ημέρες)', 'alert', rows.filter(r => painBy.has(r.athlete_id)).map(r => { const x = painBy.get(r.athlete_id);
+      return [r, [fmtDate(x.performed_on), x.pain_areas?.join(', '), x.notes].filter(Boolean).join(' · ')]; })],
     ['prog', 'Νέο πρόγραμμα', 'clip', rows.filter(r => r.to_renew > 0 || (!r.active_programs && needsProg.has(r.athlete_id))).map(r => [r,
       !r.active_programs && r.to_renew ? 'Τελείωσε το πρόγραμμα' : r.active_programs ? 'Ενεργά: ' + (r.programs || []).map(p => p.name).join(', ') : 'Δεν έχει πρόγραμμα'])],
     ['sub', 'Συνδρομές', 'wallet', rows.filter(r => { const x = SS[r.athlete_id]; return x && (['expiring', 'expired'].includes(x.status) || (owner && x.has_debt)); })
@@ -1554,7 +1570,8 @@ async function renderWorkout(view, athleteId, source) {
         const [c, l] = s ? (statusInfo[s.status] || ['b-muted', '']) : ['b-muted', ''];
         return `<div class="card wk ${curOf(ei) < 0 ? 'is-done' : ''}" data-ei="${ei}">
           <div class="ex-head"><button class="stick-btn" data-show="${ei}">${Stickman.svg(ex.animation_code)}</button>
-            <div class="grow"><h3>${esc(ex.name)}</h3><div class="muted small">${targetText(pe)}</div></div></div>
+            <div class="grow"><h3>${esc(ex.name)}</h3><div class="muted small">${targetText(pe)}</div></div>
+            <button class="fb-btn ${state[ei].fb ? 'on' : ''}" data-fb="${ei}" title="Πώς πήγε η άσκηση;" aria-label="Πώς πήγε η άσκηση;">${state[ei].fb ? EXFB[state[ei].fb][0] : '☺︎'}</button></div>
           ${s && s.status && !['new', 'hold', 'fixed'].includes(s.status) && m !== 'time' ? `<div class="suggest">${icon('trend', 'sm')}<div>${s.suggested_weight != null && m === 'reps_weight' ? `<b>${fmtNum(s.suggested_weight)} κ.</b> · ` : ''}${esc(s.reason)}
             <span class="badge ${c}">${l}</span></div></div>` : ''}
           <div class="exbody">${exBody(ei)}</div></div>`; }).join('')}
@@ -1567,6 +1584,12 @@ async function renderWorkout(view, athleteId, source) {
     $$('[data-show]').forEach(b => b.onclick = () => { const pe = d.program_exercises[+b.dataset.show];
       showExercise(pe.exercises.name, pe.exercises.animation_code, pe.exercises.muscle_group); });
     $$('[data-ei]').forEach(bindEx);
+    $$('[data-fb]').forEach(b => b.onclick = () => { const ei = +b.dataset.fb;
+      sheet('Πώς πήγε η άσκηση;', `<p class="small muted" style="margin-top:0">${esc(d.program_exercises[ei].exercises.name)} · προαιρετικό</p>
+        <div class="fb-opts">${Object.entries(EXFB).map(([k, [e, l]]) => `<button class="fb-opt ${state[ei].fb === k ? 'on' : ''}" data-v="${k}"><span>${e}</span>${l}</button>`).join('')}</div>
+        ${state[ei].fb ? '<button class="btn ghost block" data-v="" style="margin-top:8px">Καθαρισμός</button>' : ''}`, (el, close) => {
+        $$('[data-v]', el).forEach(x => x.onclick = () => { state[ei].fb = x.dataset.v || null; saveDraft(); close();
+          b.textContent = state[ei].fb ? EXFB[state[ei].fb][0] : '☺︎'; b.classList.toggle('on', !!state[ei].fb); }); }); });
     $('#finish').onclick = $('#finish2').onclick = finish;
   }
 
@@ -1662,15 +1685,16 @@ async function renderWorkout(view, athleteId, source) {
     if (!rows.length) { toast('Πατήστε ✓ στα σετ που κάνατε', true); return; }
     $$('#finish, #finish2').forEach(b => b.disabled = true);
     try {
+      const exfb = Object.fromEntries(state.filter(e => e.fb).map(e => [e.ex, e.fb]));
       const sess = await q(sb.from('workout_sessions').insert({ gym_id: st.cur.gym_id, athlete_id: athleteId, program_day_id: days[dayIdx].id,
-        performed_on: date, source }).select('id').single());
+        performed_on: date, source, ex_feedback: Object.keys(exfb).length ? exfb : null, tags: Object.values(exfb).includes('pain') ? ['pain'] : null }).select('id').single());
       await q(sb.from('workout_sets').insert(rows.map(r => ({ ...r, gym_id: st.cur.gym_id, session_id: sess.id }))));
       store.del(draftKey()); clearTimers();
-      summary(rows);
+      summary(rows, sess.id, Object.values(exfb).includes('pain'));
     } catch { $$('#finish, #finish2').forEach(b => b.disabled = false); }
   }
 
-  function summary(rows) {
+  function summary(rows, sessId, exPain) {
     const mins = Math.max(1, Math.round((Date.now() - started) / 60000));
     const vol = rows.reduce((a, r) => a + (r.weight || 0) * (r.reps || 0), 0);
     const names = Object.fromEntries(days[dayIdx].program_exercises.map(pe => [pe.exercise_id, pe.exercises.name]));
@@ -1689,7 +1713,27 @@ async function renderWorkout(view, athleteId, source) {
         <div class="kpi"><b>${Math.round(vol).toLocaleString('el-GR')}</b><span>κιλά συνολικά</span></div>
         ${source === 'athlete' ? `<div class="kpi"><b>${mins}′</b><span>διάρκεια</span></div>` : ''}</div></div>
       ${prs.length ? `<div class="card"><div class="row nowrap">${icon('flame')}<b>Νέα ρεκόρ!</b></div>${prs.join('')}</div>` : ''}
-      <a class="btn block" href="${source === 'coach' ? '#/athlete/' + athleteId : (isStaff(st.cur) ? '#/athletes' : '#/me')}">Συνέχεια</a>`;
+      ${source === 'athlete' ? `<div class="card" id="fbc"><b>Πώς ήταν η προπόνηση;</b>
+        <div class="feel-row">${FEEL.map(([v, e, l]) => `<button class="feel" data-feel="${v}"><span>${e}</span>${l}</button>`).join('')}</div>
+        <div class="chips" style="margin-top:10px">${FTAGS.map(([k, e, l]) => `<button class="chip ${k === 'pain' && exPain ? 'active' : ''}" data-tag="${k}">${e} ${l}</button>`).join('')}</div>
+        <div id="pareas" style="display:${exPain ? '' : 'none'}"><p class="small muted" style="margin:10px 0 6px">Πού;</p>
+          <div class="chips">${PAIN_AREAS.map(a => `<button class="chip" data-area="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>
+        <div class="field" style="margin-top:10px"><label>Σχόλιο για τον προπονητή (προαιρετικά)</label><textarea id="fbn" rows="2"></textarea></div></div>` : ''}
+      <button class="btn block" id="cont">Συνέχεια</button>`;
+    const nextHref = source === 'coach' ? '#/athlete/' + athleteId : (isStaff(st.cur) ? '#/athletes' : '#/me');
+    const fb = { feel: null, tags: new Set(exPain ? ['pain'] : []), areas: new Set() };
+    $$('[data-feel]', view).forEach(b => b.onclick = () => { fb.feel = +b.dataset.feel; $$('[data-feel]', view).forEach(x => x.classList.toggle('on', x === b)); });
+    $$('[data-tag]', view).forEach(b => b.onclick = () => { const k = b.dataset.tag; fb.tags.has(k) ? fb.tags.delete(k) : fb.tags.add(k);
+      b.classList.toggle('active', fb.tags.has(k)); if (k === 'pain') $('#pareas').style.display = fb.tags.has('pain') ? '' : 'none'; });
+    $$('[data-area]', view).forEach(b => b.onclick = () => { const a = b.dataset.area; fb.areas.has(a) ? fb.areas.delete(a) : fb.areas.add(a); b.classList.toggle('active', fb.areas.has(a)); });
+    $('#cont').onclick = async () => {
+      const note = $('#fbn')?.value.trim();
+      if (source === 'athlete' && (fb.feel || fb.tags.size || note)) {
+        try { await q(sb.from('workout_sessions').update({ feel: fb.feel, tags: fb.tags.size ? [...fb.tags] : null,
+          pain_areas: fb.tags.has('pain') && fb.areas.size ? [...fb.areas] : null, notes: note || null }).eq('id', sessId)); } catch {}
+      }
+      location.hash = nextHref;
+    };
   }
 
   // Επιλογή προγράμματος πριν την έναρξη (προεπιλογή: αυτό που είναι σειρά του)
@@ -1718,7 +1762,7 @@ async function renderWorkout(view, athleteId, source) {
 // Ιστορικό & πρόοδος
 // =====================================================================
 async function renderHistory(el, athleteId, limit = 40) {
-  const ss = await q(sb.from('workout_sessions').select(`id, performed_on, source, notes, program_days(name, programs(seq, name)),
+  const ss = await q(sb.from('workout_sessions').select(`id, performed_on, source, notes, feel, tags, pain_areas, ex_feedback, program_days(name, programs(seq, name)),
     workout_sets(set_no, reps, weight, seconds, exercise_id, exercises(name))`).eq('athlete_id', athleteId)
     .order('performed_on', { ascending: false }).limit(limit));
   const withSets = ss.filter(s => s.workout_sets.length);
@@ -1731,7 +1775,8 @@ async function renderHistory(el, athleteId, limit = 40) {
       return `<details class="card"><summary style="cursor:pointer;list-style:none"><div class="row between nowrap">
         <div><b>${fmtDateDay(s.performed_on)}</b><div class="small muted">${esc(s.program_days?.programs ? progTitle(s.program_days.programs) : (s.program_days?.name || ''))}${s.source === 'coach' ? ' · από προπονητή' : ''}</div></div>
         <div style="text-align:right" class="small"><b>${s.workout_sets.length}</b> σετ<br><span class="muted">${Math.round(vol).toLocaleString('el-GR')} κ.</span></div></div></summary>
-        <div class="divider"></div><div class="small">${[...by].map(([n, ys]) => `<div style="margin-bottom:4px"><b>${esc(n)}</b>
+        ${feedbackLine(s) || s.notes ? `<div class="small" style="margin-top:6px">${esc(feedbackLine(s))}${s.notes ? `<div class="muted">«${esc(s.notes)}»</div>` : ''}</div>` : ''}
+        <div class="divider"></div><div class="small">${[...by].map(([n, ys]) => `<div style="margin-bottom:4px"><b>${esc(n)}</b>${(() => { const f = s.ex_feedback?.[ys[0].exercise_id]; return f && EXFB[f] ? ' ' + EXFB[f][0] : ''; })()}
           <span class="muted">${ys.map(x => x.seconds ? dur(x.seconds) : (x.weight ? fmtNum(x.weight) + '×' : '') + (x.reps ?? '')).join(' · ')}</span></div>`).join('')}</div></details>`;
     }).join('');
   }).join('');
@@ -1883,7 +1928,7 @@ async function athleteHistory(view, id, withTitle) {
   const since = addDays(todayISO(), -370);
   const [att, ss, rows] = await Promise.all([
     q(sb.from('attendance').select('checked_in_at, class_type_id, class_types(name, color)').eq('member_id', id).gte('checked_in_at', since + 'T00:00:00')),
-    q(sb.from('workout_sessions').select('id, performed_on, program_days(programs(seq, name, is_template, class_type_id, class_types(name, color))), workout_sets(id)')
+    q(sb.from('workout_sessions').select('id, performed_on, feel, tags, pain_areas, notes, program_days(programs(seq, name, is_template, class_type_id, class_types(name, color))), workout_sets(id)')
       .eq('athlete_id', id).gte('performed_on', since).order('performed_on', { ascending: false })),
     q(sb.from('v_exercise_progress').select('exercise_id, exercise_name, performed_on, top_weight').eq('athlete_id', id).not('top_weight', 'is', null).order('performed_on'))]);
   // Μία εγγραφή ανά ημέρα και δραστηριότητα (gym το πρωί + kick box το απόγευμα = 2)
@@ -1892,7 +1937,7 @@ async function athleteHistory(view, id, withTitle) {
     if (sess) e.sess = sess; E.set(k, e); };
   att.forEach(a => put(athDay(a.checked_in_at), a.class_type_id, a.class_types?.name, a.class_types?.color));
   ss.filter(s => s.workout_sets.length).forEach(s => { const pg = s.program_days?.programs;
-    put(s.performed_on, pg?.class_type_id, pg?.class_types?.name, pg?.class_types?.color, { id: s.id, title: pg ? progTitle(pg) : '' }); });
+    put(s.performed_on, pg?.class_type_id, pg?.class_types?.name, pg?.class_types?.color, { id: s.id, title: pg ? progTitle(pg) : '', fb: feedbackLine(s), note: s.notes }); });
   const ent = [...E.values()].sort((a, b) => b.day.localeCompare(a.day));
   const wk = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return isoOf(x); };
   const thisW = wk(todayISO()), thisM = todayISO().slice(0, 7);
@@ -1919,7 +1964,8 @@ async function athleteHistory(view, id, withTitle) {
     ${ent.length ? `<div class="card" style="padding:4px 14px">${ent.slice(0, 40).map((e, i) => `
       <${e.sess ? `button data-sess="${e.sess.id}"` : 'div'} class="row nowrap hist-row" style="${i ? 'border-top:1px solid var(--line)' : ''}">
         <span class="ses-dot" style="background:${esc(e.color)}"></span><div class="grow" style="min-width:0;text-align:left"><b>${fmtDateDay(e.day)}</b>
-        <div class="small muted">${esc(e.name)}${e.sess?.title ? ' · ' + esc(e.sess.title) : ''}</div></div>${e.sess ? icon('right', 'sm') : ''}</${e.sess ? 'button' : 'div'}>`).join('')}</div>`
+        <div class="small muted">${esc(e.name)}${e.sess?.title ? ' · ' + esc(e.sess.title) : ''}</div>
+        ${e.sess?.fb || e.sess?.note ? `<div class="tiny">${esc(e.sess.fb || '')}${e.sess.note ? ` <span class="muted">«${esc(e.sess.note)}»</span>` : ''}</div>` : ''}</div>${e.sess ? icon('right', 'sm') : ''}</${e.sess ? 'button' : 'div'}>`).join('')}</div>`
       : '<div class="card empty">Καμία προπόνηση ακόμα</div>'}`;
 
   const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#d71920';
