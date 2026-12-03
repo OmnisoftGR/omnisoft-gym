@@ -1885,8 +1885,7 @@ routes.profile = async view => {
   const line = (l, v) => `<div class="row between nowrap" style="padding:9px 0;border-top:1px solid var(--line)"><span class="muted small">${l}</span><span>${v ?? '<span class="muted">–</span>'}</span></div>`;
   view.innerHTML = `
     <div class="card list-item"><button class="avatar-btn" id="myPhoto" aria-label="Φωτογραφία">${avatar(me.full_name, 'lg', id)}<span class="cam">${icon('camera', 'sm')}</span></button><div class="grow" style="min-width:0"><h1 style="margin:0">${esc(me.full_name)}</h1>
-      <div class="small muted ellipsis">${esc(st.cur.gym_name)}${me.email ? ' · ' + esc(me.email) : ''}</div>
-      <button class="link-btn small" id="myPhoto2" style="margin-top:4px">${icon('camera', 'sm')} ${st.photos[id] ? 'Αλλαγή ή αφαίρεση φωτογραφίας' : 'Προσθήκη φωτογραφίας'}</button></div></div>
+      <div class="small muted ellipsis">${esc(st.cur.gym_name)}${me.email ? ' · ' + esc(me.email) : ''}</div></div></div>
 
     <div class="card"><div class="row between nowrap"><b>Βάρος</b><button class="btn small" id="addBw">${icon('plus', 'sm')}Καταγραφή</button></div>
       ${last ? `<div class="row nowrap" style="gap:16px;margin:8px 0"><div class="nowrap"><span style="font-size:30px;font-weight:800">${fmtNum(last.weight_kg)}</span> κ.</div>
@@ -1909,7 +1908,7 @@ routes.profile = async view => {
       options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { x: { ticks: { maxTicksLimit: 5, maxRotation: 0 } }, y: { ticks: { callback: v => v + ' κ.' } } } } }));
   }
-  $('#myPhoto').onclick = $('#myPhoto2').onclick = () => photoSheet(id, () => { shell(); route(); });
+  $('#myPhoto').onclick = () => photoSheet(id, () => { shell(); route(); });
   $('#addBw').onclick = () => sheet('Καταγραφή βάρους', `<form id="bwF">
       <div class="field"><label>Κιλά</label><input name="w" inputmode="decimal" required value="${last ? fmtNum(last.weight_kg) : ''}" style="font-size:24px;font-weight:700"></div>
       <div class="field"><label>Ημερομηνία</label>${dateField('bwD', todayISO())}</div>
