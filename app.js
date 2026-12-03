@@ -305,12 +305,12 @@ async function removePhoto(memberId, done) {
     delete st.photos[memberId]; toast('Η φωτογραφία αφαιρέθηκε'); done && done(); } catch {}
 }
 function photoSheet(memberId, done) {
-  if (!st.photos[memberId]) return pickPhoto(memberId, done);
-  sheet('Φωτογραφία', `<div style="display:flex;justify-content:center;margin-bottom:14px"><img class="avatar xl" src="${esc(st.photos[memberId])}" alt=""></div>
-    <button class="btn block" id="phNew">${icon('camera', 'sm')}Αλλαγή φωτογραφίας</button>
-    <button class="btn secondary block" id="phDel" style="margin-top:8px">Αφαίρεση</button>`, (el, close) => {
+  const has = !!st.photos[memberId];
+  sheet('Φωτογραφία', `${has ? `<div style="display:flex;justify-content:center;margin-bottom:14px"><img class="avatar xl" src="${esc(st.photos[memberId])}" alt=""></div>` : ''}
+    <button class="btn block" id="phNew">${icon('camera', 'sm')}${has ? 'Αλλαγή φωτογραφίας' : 'Προσθήκη φωτογραφίας'}</button>
+    ${has ? `<button class="btn secondary block danger-t" id="phDel" style="margin-top:8px">${icon('x', 'sm')}Αφαίρεση φωτογραφίας</button>` : ''}`, (el, close) => {
     $('#phNew', el).onclick = () => { close(); pickPhoto(memberId, done); };
-    $('#phDel', el).onclick = () => { close(); removePhoto(memberId, done); };
+    if (has) $('#phDel', el).onclick = () => { close(); removePhoto(memberId, done); };
   });
 }
 
@@ -626,7 +626,8 @@ routes.home = async view => {
   const needsProg = new Set(pa.filter(a => a.class_types?.has_program).map(a => a.member_id));
   const live = ses.filter(x => !x.cancelled && (x.booked || x.kind === 'group'));
   const came = new Set(att.map(a => a.member_id)).size;
-  const G = [
+  const G0 = [
+    ['today', 'Τμήματα σήμερα', 'cal', live.filter(x => new Date(x.ends_at).getTime() > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map(x => [{ ses: x }, ''])],
     ['pain', 'Ανέφεραν πόνο (7 ημέρες)', 'alert', rows.filter(r => painBy.has(r.athlete_id)).map(r => { const x = painBy.get(r.athlete_id);
       return [r, [fmtDate(x.performed_on), x.pain_areas?.join(', '), x.notes].filter(Boolean).join(' · ')]; })],
     ['prog', 'Νέο πρόγραμμα', 'clip', rows.filter(r => r.to_renew > 0 || (!r.active_programs && needsProg.has(r.athlete_id))).map(r => [r,
@@ -635,12 +636,19 @@ routes.home = async view => {
       .map(r => { const x = SS[r.athlete_id]; return [r, [x.status !== 'active' && SUB[x.status] ? SUB[x.status][1] : '', owner && x.has_debt ? 'Οφειλή' : ''].filter(Boolean).join(' · ')]; })],
     ['away', 'Λείπουν πάνω από 10 ημέρες', 'clock', rows.filter(r => r.days_absent > 10).sort((a, b) => b.days_absent - a.days_absent).map(r => [r, 'Τελευταία φορά ' + relDays(r.days_absent)])],
     ['hard', 'Δυσκολεύονται', 'alert', rows.filter(r => F[r.athlete_id]?.n_decrease > 0).map(r => [r, `${F[r.athlete_id].n_decrease} ${F[r.athlete_id].n_decrease === 1 ? 'άσκηση' : 'ασκήσεις'} με λιγότερες επαναλήψεις`])]
-  ].filter(x => x[3].length);
+  ];
+  const HOME_CARDS = [['att', 'Κουμπί «Παρουσίες»'], ...(owner ? [['came', 'Ήρθαν σήμερα']] : []), ...G0.map(x => [x[0], x[1]])];
+  const hidden = new Set(st.user.user_metadata?.home_hidden || JSON.parse(store.get('home_hidden') || '[]'));
+  const G = G0.filter(x => x[3].length && !hidden.has(x[0]));
   const open = new Set();
   const draw = () => {
     $('#todo').innerHTML = G.map(([k, l, i, xs]) => `<div class="card" style="padding:4px 14px">
       <div class="row between nowrap" style="padding:10px 0">${icon(i, 'sm')}<b class="grow">${l}</b><span class="badge b-muted">${xs.length}</span></div>
-      ${(open.has(k) ? xs : xs.slice(0, 4)).map(([r, why]) => `<div class="row nowrap" style="padding:8px 0;border-top:1px solid var(--line)">
+      ${(open.has(k) ? xs : xs.slice(0, 4)).map(([r, why]) => r.ses ? `<button class="ses-row" data-ses="${r.ses.session_id}" style="border-top:1px solid var(--line)">
+          <span class="ses-time">${hhmm(r.ses.starts_at)}</span><span class="ses-dot" style="background:${esc(r.ses.color)}"></span>
+          <span class="grow"><b>${esc(r.ses.name)}</b><span class="small muted"> ${r.ses.coach_name ? esc(r.ses.coach_name) : ''}</span></span>
+          <span class="nowrap small">${r.ses.kind === 'personal' ? '<span class="badge b-info">κλεισμένο</span>' : `${fillBar(r.ses)} ${r.ses.booked}/${r.ses.capacity}`}</span></button>`
+        : `<div class="row nowrap" style="padding:8px 0;border-top:1px solid var(--line)">
         <a class="row nowrap grow" href="#/athlete/${r.athlete_id}" style="text-decoration:none;color:inherit;min-width:0">
         ${avatar(r.full_name, '', r.athlete_id)}<div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(r.full_name)}</b><div class="tiny muted">${esc(why)}</div></div></a>
         ${k === 'prog' ? `<button class="btn small" data-np="${r.athlete_id}">${icon('plus', 'sm')}Πρόγραμμα</button>` : `<a href="#/athlete/${r.athlete_id}" class="muted">${icon('right', 'sm')}</a>`}</div>`).join('')}
@@ -648,12 +656,23 @@ routes.home = async view => {
       || `<div class="card empty">${icon('check')}<p>Όλα εντάξει, τίποτα εκκρεμές.</p></div>`;
     $$('[data-more]').forEach(b => b.onclick = () => { open.add(b.dataset.more); draw(); });
     $$('[data-np]').forEach(b => b.onclick = () => createProgramFor(b.dataset.np));
+    $$('[data-ses]').forEach(b => b.onclick = () => sessionSheet(live.find(x => x.session_id === b.dataset.ses), () => route()));
   };
   view.innerHTML = `
-    <div class="head-row"><h1>Σήμερα ${help('home')}</h1><span class="muted small">${DAYS[new Date().getDay()]} ${fmtDate(todayISO())}</span></div>
-    <a class="btn block big-btn" href="#/checkin" style="margin-bottom:12px">${icon('checkSq', 'sm')}Παρουσίες</a>
-    ${owner ? `<a class="card row between nowrap came-row" href="#/checkin/all"><span><b>${came}</b> ήρθαν σήμερα</span>${icon('right', 'sm')}</a>` : ''}
-    <h2>Εκκρεμότητες</h2><div id="todo"></div>`;
+    <div class="head-row"><h1>Σήμερα ${help('home')}</h1><div class="row nowrap" style="gap:6px"><span class="muted small">${DAYS[new Date().getDay()]} ${fmtDate(todayISO())}</span>
+      <button class="icon-btn" id="homeCfg" title="Προσαρμογή αρχικής" aria-label="Προσαρμογή αρχικής">${icon('cog', 'sm')}</button></div></div>
+    ${hidden.has('att') ? '' : `<a class="btn block big-btn" href="#/checkin" style="margin-bottom:12px">${icon('checkSq', 'sm')}Παρουσίες</a>`}
+    ${owner && !hidden.has('came') ? `<a class="card row between nowrap came-row" href="#/checkin/all"><span><b>${came}</b> ήρθαν σήμερα</span>${icon('right', 'sm')}</a>` : ''}
+    <div id="todo"></div>`;
+  $('#homeCfg').onclick = () => sheet('Τι θα βλέπω στο Σήμερα', `<p class="small muted" style="margin-top:0">Ενεργοποιήστε ή κρύψτε κάρτες. Κάθε προπονητής έχει τη δική του επιλογή.</p>
+    ${HOME_CARDS.map(([k, l]) => `<label class="check" style="padding:10px 0;border-top:1px solid var(--line);margin:0"><input type="checkbox" data-hc="${k}" ${hidden.has(k) ? '' : 'checked'}>${esc(l)}</label>`).join('')}
+    <button class="btn block" id="hcSave" style="margin-top:12px">Αποθήκευση</button>`, (el, close) => {
+    $('#hcSave', el).onclick = async () => {
+      const hid = $$('[data-hc]', el).filter(c => !c.checked).map(c => c.dataset.hc);
+      store.set('home_hidden', JSON.stringify(hid)); close();
+      try { const r = await sb.auth.updateUser({ data: { home_hidden: hid } }); if (r.data?.user) st.user = r.data.user; } catch {}
+      route(); };
+  });
   draw();
 };
 
@@ -1866,7 +1885,8 @@ routes.profile = async view => {
   const line = (l, v) => `<div class="row between nowrap" style="padding:9px 0;border-top:1px solid var(--line)"><span class="muted small">${l}</span><span>${v ?? '<span class="muted">–</span>'}</span></div>`;
   view.innerHTML = `
     <div class="card list-item"><button class="avatar-btn" id="myPhoto" aria-label="Φωτογραφία">${avatar(me.full_name, 'lg', id)}<span class="cam">${icon('camera', 'sm')}</span></button><div class="grow" style="min-width:0"><h1 style="margin:0">${esc(me.full_name)}</h1>
-      <div class="small muted ellipsis">${esc(st.cur.gym_name)}${me.email ? ' · ' + esc(me.email) : ''}</div></div></div>
+      <div class="small muted ellipsis">${esc(st.cur.gym_name)}${me.email ? ' · ' + esc(me.email) : ''}</div>
+      <button class="link-btn small" id="myPhoto2" style="margin-top:4px">${icon('camera', 'sm')} ${st.photos[id] ? 'Αλλαγή ή αφαίρεση φωτογραφίας' : 'Προσθήκη φωτογραφίας'}</button></div></div>
 
     <div class="card"><div class="row between nowrap"><b>Βάρος</b><button class="btn small" id="addBw">${icon('plus', 'sm')}Καταγραφή</button></div>
       ${last ? `<div class="row nowrap" style="gap:16px;margin:8px 0"><div class="nowrap"><span style="font-size:30px;font-weight:800">${fmtNum(last.weight_kg)}</span> κ.</div>
@@ -1889,7 +1909,7 @@ routes.profile = async view => {
       options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { x: { ticks: { maxTicksLimit: 5, maxRotation: 0 } }, y: { ticks: { callback: v => v + ' κ.' } } } } }));
   }
-  $('#myPhoto').onclick = () => photoSheet(id, () => { shell(); route(); });
+  $('#myPhoto').onclick = $('#myPhoto2').onclick = () => photoSheet(id, () => { shell(); route(); });
   $('#addBw').onclick = () => sheet('Καταγραφή βάρους', `<form id="bwF">
       <div class="field"><label>Κιλά</label><input name="w" inputmode="decimal" required value="${last ? fmtNum(last.weight_kg) : ''}" style="font-size:24px;font-weight:700"></div>
       <div class="field"><label>Ημερομηνία</label>${dateField('bwD', todayISO())}</div>
@@ -2436,7 +2456,8 @@ routes.cplan = async (view, id) => {
             <button class="icon-btn" data-del style="color:var(--bad)" title="Αφαίρεση">${icon('x', 'sm')}</button></div>
           <div class="it-body">${itemBody(it)}</div></div>`).join('')}
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" id="addEx">${icon('plus', 'sm')}Ασκήσεις</button>
-          <button class="btn ghost grow" id="addFree">${icon('plus', 'sm')}Ελεύθερο βήμα</button></div>
+          <button class="btn ghost grow" id="addFree">${icon('plus', 'sm')}Ελεύθερο βήμα</button>
+          <button class="btn ghost grow" id="addTpl">${icon('list', 'sm')}Από πρότυπο</button></div>
         <p class="tiny muted" style="margin:6px 0 0">Ελεύθερο βήμα: π.χ. «Ζέσταμα», «Σχοινάκι», «Shadow boxing». Με επαναλήψεις η οθόνη περιμένει να πατήσετε «Επόμενο».</p></div>
       <div class="row" style="gap:8px">${isTpl ? '' : `<button class="btn secondary small grow" id="asTpl">Ως πρότυπο</button>`}
         <button class="btn ghost small grow" id="delP" style="color:var(--bad)">${icon('x', 'sm')}Διαγραφή</button></div>`;
@@ -2469,6 +2490,21 @@ routes.cplan = async (view, id) => {
     $('#addFree').onclick = () => sheet('Ελεύθερο βήμα', `<form id="ff"><div class="field"><label>Τίτλος</label><input name="t" required placeholder="π.χ. Ζέσταμα"></div>
       <button class="btn block">Προσθήκη</button></form>`, (el, close) => {
       $('#ff', el).onsubmit = e => { e.preventDefault(); close(); addItems([{ title: e.target.t.value.trim(), mode: 'time', seconds: 60, rest_sec: 0 }]); }; });
+    $('#addTpl').onclick = async () => {
+      const tpl = await q(sb.from('class_plans').select('id, name, class_type_id, rounds, class_plan_items(id)').eq('gym_id', st.cur.gym_id).is('session_id', null).neq('id', p.id).order('name'));
+      if (!tpl.length) return toast('Δεν υπάρχουν πρότυπα. Φτιάξτε στη Βιβλιοθήκη → Μαθήματα.', true);
+      tpl.sort((a, b) => (b.class_type_id === p.class_type_id) - (a.class_type_id === p.class_type_id));
+      sheet('Από πρότυπο', `<p class="small muted" style="margin-top:0">${p.items.length ? 'Τα βήματα του προτύπου προστίθενται στο τέλος.' : 'Αντιγράφονται τα βήματα, οι γύροι και το διάλειμμα.'}</p>
+        ${tpl.map(t => `<button class="card tap list-item" data-t="${t.id}" style="width:100%;text-align:left;margin:0 0 8px;padding:10px"><b class="grow">${esc(t.name)}</b>
+          <span class="small muted">${t.class_plan_items.length} βήματα${t.rounds > 1 ? ' · ' + t.rounds + ' γύροι' : ''}</span></button>`).join('')}`, (el, close) => {
+        $$('[data-t]', el).forEach(b => b.onclick = async () => { close(); const src = await loadClassPlan(b.dataset.t);
+          if (!p.items.length) { p.rounds = src.rounds; p.round_rest = src.round_rest;
+            await q(sb.from('class_plans').update({ rounds: src.rounds, round_rest: src.round_rest }).eq('id', p.id)); }
+          if (src.items.length) await addItems(src.items.map(it => ({ exercise_id: it.exercise_id, title: it.title, mode: it.mode, seconds: it.seconds, reps: it.reps,
+            sets: it.sets, rest_sec: it.rest_sec, notes: it.notes })));
+          else draw();
+          toast('Προστέθηκε: ' + src.name); }); });
+    };
     $('#play').onclick = () => classPlayer(p);
     const at = $('#asTpl');
     if (at) at.onclick = () => sheet('Αποθήκευση ως πρότυπο', `<form id="tn"><div class="field"><label>Όνομα προτύπου</label>
@@ -3207,12 +3243,12 @@ routes.card = async view => {
     ${bal > 0.009 ? `<div class="card row between nowrap" style="border-color:var(--b-bad);background:var(--bad-soft)">
       <div><b>Υπόλοιπο προς εξόφληση</b><div class="small muted">Εξοφλείται στο γυμναστήριο</div></div>
       <span style="font-size:26px;font-weight:800;color:var(--bad)">${money(bal)}</span></div>` : ''}
-    ${plans.length ? `<h2>Πακέτα γυμναστηρίου</h2><div class="card" style="padding:4px 14px">${plans.map((p, i) => `<div class="row nowrap" style="padding:12px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
+    ${plans.length ? `<h2>Πακέτα σχολής</h2><div class="card" style="padding:4px 14px">${plans.map((p, i) => `<div class="row nowrap" style="padding:12px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
       <div class="grow" style="min-width:0"><b>${esc(p.name)}</b><div class="small muted">${pDur(p)}${p.weekly_limit ? ` · ${p.weekly_limit}×/εβδ.` : ''}</div>
         ${p.activity_ids?.length ? `<div class="tiny muted">${esc(p.activity_ids.map(a => ctN[a]).filter(Boolean).join(' + '))}</div>` : ''}
         ${p.description ? `<div class="tiny muted">${esc(p.description)}</div>` : ''}</div>
       <b style="font-size:18px">${money(p.price)}</b></div>`).join('')}</div>
-      <p class="tiny muted center">Για ανανέωση ή αλλαγή πακέτου μίλησε με το γυμναστήριο ή στείλε μήνυμα.</p>` : ''}
+      <p class="tiny muted center">Για ανανέωση ή αλλαγή πακέτου μίλησε με τη σχολή ή στείλε μήνυμα.</p>` : ''}
     ${ps.length ? `<h2>Πληρωμές</h2><div class="card" style="padding:4px 14px">${ps.map((p, i) => `<div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
       <div class="grow">${fmtDate(p.paid_on)}<div class="small muted">${METHOD[p.method]}</div></div><b>${money(p.amount)}</b></div>`).join('')}</div>` : ''}`;
 };
