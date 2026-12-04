@@ -4090,12 +4090,26 @@ async function msgAnnouncements(el, staff) {
     q(sb.from('gym_messages').select('id, title, body, sender_name, created_at, audience').eq('gym_id', g).is('thread_id', null).order('created_at', { ascending: false }).limit(100)),
     q(sb.from('msg_inbox').select('message_id, read_at, gym_messages!inner(gym_id, thread_id)').eq('gym_messages.gym_id', g).is('gym_messages.thread_id', null).limit(5000))]);
   const S = {}; stats.forEach(s => { const x = S[s.message_id] || (S[s.message_id] = [0, 0]); x[0]++; if (s.read_at) x[1]++; });
-  el.innerHTML = rows.map(m => annCard(m, false, S[m.id])).join('') || `<div class="card empty">Καμία ανακοίνωση ακόμα.<br><span class="small">Ενημερώστε όλους τους αθλητές, όσους έχουν κλείσει ένα τμήμα ή συγκεκριμένα μέλη (π.χ. ακύρωση μαθήματος, αλλαγή ωραρίου, tips).</span></div>`;
+  el.innerHTML = rows.map(m => annCard(m, false, S[m.id], true)).join('') || `<div class="card empty">Καμία ανακοίνωση ακόμα.<br><span class="small">Ενημερώστε όλους τους αθλητές, όσους έχουν κλείσει ένα τμήμα ή συγκεκριμένα μέλη (π.χ. ακύρωση μαθήματος, αλλαγή ωραρίου, tips).</span></div>`;
   $('#newAnn').onclick = () => announceSheet();
+  $$('[data-ann]', el).forEach(c => c.onclick = () => annRecipients(rows.find(m => m.id === c.dataset.ann)));
 }
-function annCard(m, unread, stat) {
-  return `<div class="card ann ${unread ? 'unread' : ''}"><div class="row between nowrap"><b>${esc(m.title || 'Ανακοίνωση')}</b><span class="tiny muted">${timeAgo(m.created_at)}</span></div>
-    <div class="txt">${esc(m.body)}</div><div class="tiny muted" style="margin-top:6px">${esc(m.sender_name || '')}${m.audience ? ' · προς ' + esc(m.audience) : ''}${stat ? ` · διαβάστηκε ${stat[1]}/${stat[0]}` : ''}</div></div>`;
+function annCard(m, unread, stat, staff) {
+  return `<div class="card ann ${unread ? 'unread' : ''}"${staff ? ` data-ann="${m.id}" style="cursor:pointer"` : ''}><div class="row between nowrap"><b>${esc(m.title || 'Ανακοίνωση')}</b><span class="tiny muted">${timeAgo(m.created_at)}</span></div>
+    <div class="txt">${esc(m.body)}</div><div class="row between nowrap" style="margin-top:6px"><span class="tiny muted">${esc(m.sender_name || '')}${m.audience ? ' · προς ' + esc(m.audience) : ''}${stat ? ` · διαβάστηκε ${stat[1]}/${stat[0]}` : ''}</span>${staff ? '<span class="tiny" style="color:var(--brand);font-weight:600;white-space:nowrap;margin-left:8px">Παραλήπτες ›</span>' : ''}</div></div>`;
+}
+// Σε ποιους πήγε μια ανακοίνωση και ποιοι τη διάβασαν
+async function annRecipients(m) {
+  const rows = await q(sb.from('msg_inbox').select('read_at, member_id, gym_members(full_name, user_id)').eq('message_id', m.id).limit(2000));
+  const when = t => new Date(t).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const grp = [['Διάβασαν', rows.filter(r => r.read_at)], ['Δεν διάβασαν ακόμα', rows.filter(r => !r.read_at && r.gym_members?.user_id)],
+               ['Χωρίς λογαριασμό στην εφαρμογή', rows.filter(r => !r.gym_members?.user_id)]];
+  grp.forEach(([, a]) => a.sort((x, y) => (x.gym_members?.full_name || '').localeCompare(y.gym_members?.full_name || '', 'el')));
+  sheet(m.title || 'Ανακοίνωση', `<p class="small muted" style="margin-top:0">Στάλθηκε σε ${rows.length} ${rows.length === 1 ? 'μέλος' : 'μέλη'} · ${when(m.created_at)}</p>
+    ${grp.filter(([, a]) => a.length).map(([t, a]) => `<h4 style="margin:14px 0 4px">${t} (${a.length})</h4><div class="card rows" style="padding:4px 12px">${a.map(r =>
+      `<div class="mrow" style="cursor:default">${avatar(r.gym_members?.full_name || '?', '', r.member_id)}<div class="grow">${esc(r.gym_members?.full_name || '—')}</div>
+       <span class="tiny muted nowrap">${r.read_at ? '✓ ' + when(r.read_at) : r.gym_members?.user_id ? 'email / ειδοποίηση' : 'δεν τη βλέπει'}</span></div>`).join('')}</div>`).join('')}
+    ${grp[2][1].length ? '<p class="tiny muted">Όσοι δεν έχουν λογαριασμό δεν βλέπουν την ανακοίνωση. Στείλτε τους πρόσκληση από Μέλη → «Χωρίς λογαριασμό».</p>' : ''}`);
 }
 async function announceSheet(preset = {}) {
   const g = st.cur.gym_id;
