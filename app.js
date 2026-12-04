@@ -235,7 +235,8 @@ function renderAuth(mode) {
     <h1>${titles[mode]}</h1>
     ${mode === 'signup' && join ? `<div class="field"><label>Ονοματεπώνυμο</label><input name="full_name" required autocomplete="name"></div>
       <div class="field"><label>Τηλέφωνο (προαιρετικά)</label><input name="phone" type="tel" autocomplete="tel"></div>` : ''}
-    <div class="field"><label>Email</label><input type="email" name="email" required autocomplete="email" inputmode="email"></div>
+    <div class="field"><label>${mode === 'login' ? 'Email ή κινητό' : 'Email'}</label><input type="${mode === 'login' ? 'text' : 'email'}" name="email" required
+      autocomplete="${mode === 'login' ? 'username' : 'email'}" inputmode="email" autocapitalize="off" spellcheck="false"></div>
     ${mode !== 'reset' ? `<div class="field"><label>Κωδικός</label><input type="password" name="password" required minlength="6"
         autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></div>` : ''}
     <button class="btn block">${titles[mode]}</button>
@@ -271,14 +272,141 @@ function renderAuth(mode) {
     const btn = $('button.btn', e.target); btn.disabled = true;
     const redirectTo = location.origin + location.pathname + (join ? '?join=' + encodeURIComponent(join) : '');
     try {
-      if (mode === 'login') await q(sb.auth.signInWithPassword({ email, password }));
+      if (mode === 'login' && !email.includes('@')) await phoneLogin(email, password);
+      else if (mode === 'login') await q(sb.auth.signInWithPassword({ email, password }));
       else if (mode === 'signup') {
         const meta = join ? { full_name: (f.get('full_name') || '').trim(), phone: (f.get('phone') || '').trim() } : {};
         const d = await q(sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: meta } }));
-        if (!d.session) { toast('Στάλθηκε email επιβεβαίωσης'); renderAuth('login'); }
-      } else { await q(sb.auth.resetPasswordForEmail(email, { redirectTo })); toast('Στάλθηκε email επαναφοράς'); renderAuth('login'); }
+        // Το Supabase δεν λέει ότι το email υπάρχει ήδη: επιστρέφει χρήστη χωρίς identities και δεν στέλνει email
+        if (d.user && Array.isArray(d.user.identities) && !d.user.identities.length) return renderAccountExists(email);
+        if (!d.session) return renderCheckEmail(email, 'signup', redirectTo);
+      } else { await q(sb.auth.resetPasswordForEmail(email, { redirectTo })); return renderCheckEmail(email, 'reset', redirectTo); }
     } catch {} finally { btn.disabled = false; }
   };
+}
+
+// Σύνδεση με κινητό: η Edge Function βρίσκει τον λογαριασμό και επιστρέφει session
+async function phoneLogin(phone, password) {
+  const r = await fetch(window.APP_CONFIG.url + '/functions/v1/account', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: window.APP_CONFIG.key }, body: JSON.stringify({ action: 'phone_login', phone, password }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const M = { not_found: 'Δεν βρέθηκε λογαριασμός με αυτό το κινητό. Δοκιμάστε με το email σας.',
+      multiple: 'Το κινητό ανήκει σε περισσότερους από έναν λογαριασμούς. Συνδεθείτε με το email σας.',
+      not_confirmed: 'Το email δεν έχει επιβεβαιωθεί', invalid: 'Λάθος κινητό ή κωδικός', bad_request: 'Γράψτε κινητό με 10 ψηφία' };
+    toast(M[j.error] || 'Η σύνδεση δεν έγινε', true); throw new Error(j.error); }
+  await q(sb.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token }));
+}
+// Μετά την εγγραφή / «Ξέχασα τον κωδικό»: ολόκληρη οθόνη, να μη χάνεται το μήνυμα
+function renderCheckEmail(email, kind, redirectTo) {
+  applyTheme(null);
+  app.innerHTML = `<div class="auth-wrap"><div class="auth-card center">${authLogo()}
+    <div class="big-ico">${icon('send')}</div><h1>Έλεγξε το email σου</h1>
+    <p>Στείλαμε ${kind === 'reset' ? 'σύνδεσμο για νέο κωδικό' : 'σύνδεσμο επιβεβαίωσης'} στο<br><b>${esc(email)}</b></p>
+    <p class="small muted">Άνοιξέ τον από αυτό το κινητό. Αν δεν τον βλέπεις σε λίγα λεπτά, κοίτα στα <b>Ανεπιθύμητα (Spam)</b> ή στις <b>Προωθήσεις</b>.</p>
+    <button class="btn secondary block" id="ceAgain">Ξαναστείλε το email</button>
+    <p class="small" style="margin-top:14px"><button class="link-btn" id="ceWrong">Λάθος email;</button> · <button class="link-btn" id="ceLogin">Σύνδεση</button></p></div></div>`;
+  $('#ceWrong').onclick = () => renderAuth(kind === 'reset' ? 'reset' : 'signup');
+  $('#ceLogin').onclick = () => renderAuth('login');
+  let last = Date.now();
+  $('#ceAgain').onclick = async () => {
+    if (Date.now() - last < 60000) return toast('Περιμένετε ένα λεπτό πριν το ξαναστείλετε', true);
+    try { if (kind === 'reset') await q(sb.auth.resetPasswordForEmail(email, { redirectTo }));
+          else await q(sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo } }));
+          last = Date.now(); toast('Στάλθηκε ξανά'); } catch {}
+  };
+}
+function renderAccountExists(email) {
+  applyTheme(null);
+  app.innerHTML = `<div class="auth-wrap"><div class="auth-card center">${authLogo()}
+    <div class="big-ico">${icon('user')}</div><h1>Έχεις ήδη λογαριασμό</h1>
+    <p>Με το <b>${esc(email)}</b> υπάρχει ήδη λογαριασμός. Συνδέσου με τον κωδικό σου.</p>
+    <button class="btn block" id="aeLogin">Σύνδεση</button>
+    <button class="btn secondary block" id="aeReset" style="margin-top:8px">Ξέχασα τον κωδικό</button></div></div>`;
+  $('#aeLogin').onclick = () => renderAuth('login');
+  $('#aeReset').onclick = () => renderAuth('reset');
+}
+// Λογαριασμός χωρίς σχολή: πρώτα ρωτάμε αν είναι αθλητής ή ιδιοκτήτης (για να μη βρεθεί ο αθλητής στην «Εγγραφή σχολής»)
+function renderNoGym() {
+  applyTheme(null);
+  app.innerHTML = `<div class="auth-wrap"><div class="auth-card">${authLogo()}
+    <h1>Καλώς ήρθες!</h1><p class="muted small">Ο λογαριασμός <b>${esc(st.user.email)}</b> δεν είναι ακόμα σε κάποια σχολή. Τι από τα δύο ισχύει;</p>
+    <button class="choice" id="ngAth">${icon('dumbbell')}<span><b>Προπονούμαι σε σχολή</b><span class="small muted">Αθλητής ή προπονητής</span></span></button>
+    <div id="ngAthTxt" hidden class="card small" style="margin:0 0 10px">
+      <p style="margin-top:0"><b>1.</b> Σκάναρε με την κάμερα το <b>QR εγγραφής</b> της σχολής σου (το έχει ο προπονητής ή είναι στη ρεσεψιόν).</p>
+      <p><b>2.</b> Ή δώσε στη σχολή το email σου <b>${esc(st.user.email)}</b> για να σε καταχωρήσει, και πάτησε «Έλεγχος ξανά».</p>
+      <button class="btn block" id="ngRe">Έλεγχος ξανά</button></div>
+    <button class="choice" id="ngOwn">${icon('flame')}<span><b>Έχω σχολή</b><span class="small muted">Γυμναστήριο, σχολή χορού, μαχητικών, pilates…</span></span></button>
+    <p class="small center" style="margin-top:14px"><button class="link-btn" id="logout">Αποσύνδεση</button></p></div></div>`;
+  $('#ngAth').onclick = () => { $('#ngAthTxt').hidden = false; };
+  $('#ngRe').onclick = () => start();
+  $('#ngOwn').onclick = () => renderRegisterGym(true);
+  $('#logout').onclick = () => sb.auth.signOut();
+}
+
+// Καλωσόρισμα αθλητή την πρώτη φορά: εγκατάσταση → ειδοποιήσεις → προφίλ. Κάθε βήμα παραλείπεται.
+async function renderWelcome() {
+  applyTheme(st.cur);
+  const id = st.cur.member_id, first = (st.cur.full_name || '').split(/\s+/)[0];
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), android = /android/i.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const steps = [];
+  if (!standalone && (ios || android)) steps.push('install');
+  if ((await pushState().catch(() => 'unsupported')) === 'off' || (ios && !standalone)) steps.push('push');
+  steps.push('profile');
+  let i = 0;
+  const finish = async () => {
+    store.set('onb_' + st.user.id, '1');
+    try { const r = await sb.auth.updateUser({ data: { onboarded: true } }); if (r.data?.user) st.user = r.data.user; } catch {}
+    shell(); route();
+  };
+  const frame = (body, next = 'Επόμενο') => `<div class="auth-wrap"><div class="auth-card welcome">
+    <div class="row between nowrap"><div class="dots">${steps.map((_, k) => `<i class="${k === i ? 'on' : k < i ? 'done' : ''}"></i>`).join('')}</div>
+      <button class="link-btn small" id="wSkipAll">Αργότερα</button></div>
+    ${body}
+    <button class="btn block" id="wNext" style="margin-top:16px">${next}</button>
+    <p class="center small" style="margin:10px 0 0"><button class="link-btn" id="wSkip">Παράλειψη</button></p></div></div>`;
+  const go = () => { i++; i < steps.length ? draw() : finish(); };
+  const draw = async () => {
+    const k = steps[i];
+    if (k === 'install') {
+      app.innerHTML = frame(`<div class="big-ico">${icon('dumbbell')}</div><h1>Γεια σου${first ? ' ' + esc(first) : ''}!</h1>
+        <p>Βάλε την εφαρμογή του <b>${esc(st.cur.gym_name)}</b> στην αρχική οθόνη του κινητού. Θα ανοίγει με ένα πάτημα, σαν κανονική εφαρμογή.</p>
+        ${ios ? `<ol class="steps-ol"><li>Πάτα το <b>Κοινοποίηση</b> ⬆︎ κάτω στον Safari</li><li>Διάλεξε <b>Προσθήκη στην οθόνη Αφετηρίας</b></li><li>Πάτα <b>Προσθήκη</b></li></ol>`
+          : installEvt ? '' : `<ol class="steps-ol"><li>Πάτα τις <b>⋮</b> πάνω δεξιά στον Chrome</li><li>Διάλεξε <b>Εγκατάσταση εφαρμογής</b> ή <b>Προσθήκη στην αρχική οθόνη</b></li></ol>`}`,
+        !ios && installEvt ? 'Εγκατάσταση' : 'Έγινε');
+      $('#wNext').onclick = async () => { if (!ios && installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; } go(); };
+    } else if (k === 'push') {
+      const can = !(ios && !standalone) && pushSupported();
+      app.innerHTML = frame(`<div class="big-ico">${icon('bell')}</div><h1>Ειδοποιήσεις</h1>
+        <p>Μάθε αμέσως για μηνύματα από τη σχολή, αλλαγές στα τμήματα και πότε λήγει η συνδρομή σου.</p>
+        ${can ? '<p class="small muted">Στο επόμενο παράθυρο πάτα «Να επιτρέπεται».</p>'
+          : '<p class="small muted">Στο iPhone οι ειδοποιήσεις ανοίγουν αφού βάλεις την εφαρμογή στην αρχική οθόνη. Άνοιξέ την από εκεί και θα σου το ξαναζητήσει.</p>'}`,
+        can ? 'Ενεργοποίηση' : 'Εντάξει');
+      $('#wNext').onclick = async () => { if (can) { $('#wNext').disabled = true; await enablePush(); } go(); };
+    } else {
+      const me = await q(sb.from('gym_members').select('full_name, phone, birth_date, birth_year, height_cm, goal, athlete_notes').eq('id', id).single()).catch(() => ({}));
+      app.innerHTML = frame(`<h1 style="margin-top:6px">Το προφίλ σου</h1><p class="small muted" style="margin-top:0">Βοηθά τον προπονητή να σε γνωρίσει. Όλα αλλάζουν αργότερα από το Προφίλ.</p>
+        <div class="center" style="margin:6px 0 10px"><button class="avatar-btn" id="wPhoto" aria-label="Φωτογραφία">${avatar(me.full_name || st.cur.full_name, 'lg', id)}<span class="cam">${icon('camera', 'sm')}</span></button></div>
+        <form id="wF"><div class="field"><label>Ονοματεπώνυμο</label><input name="n" value="${esc(me.full_name || '')}" required></div>
+        <div class="field"><label>Κινητό</label><input name="p" type="tel" value="${esc(me.phone || '')}" placeholder="για σύνδεση και επικοινωνία"></div>
+        <div class="form-grid"><div class="field"><label>Ημερομηνία γέννησης</label>${dateField('wBd', me.birth_date || '')}</div>
+          <div class="field"><label>Ύψος (εκ.)</label><input name="h" type="number" inputmode="numeric" min="100" max="230" value="${me.height_cm || ''}"></div></div>
+        <div class="field"><label>Στόχος</label><input name="g" value="${esc(me.goal || '')}" placeholder="π.χ. δύναμη, απώλεια βάρους"></div></form>`, 'Τέλος');
+      bindDate('wBd');
+      $('#wPhoto').onclick = () => pickPhoto(id, () => { const b = $('#wPhoto'); if (b) b.innerHTML = `${avatar(me.full_name, 'lg', id)}<span class="cam">${icon('camera', 'sm')}</span>`; });
+      $('#wNext').onclick = async () => {
+        const f = $('#wF'); if (!f.reportValidity()) return;
+        const bd = $('#wBd').value || null, h = num(f.h.value);
+        $('#wNext').disabled = true;
+        try { await q(sb.rpc('update_my_profile', { p_member: id, p_full_name: f.n.value, p_phone: f.p.value, p_birth_year: bd ? +bd.slice(0, 4) : (me.birth_year || null),
+            p_height_cm: h, p_goal: f.g.value, p_athlete_notes: me.athlete_notes || '', p_birth_date: bd }));
+          st.cur.full_name = f.n.value.trim() || st.cur.full_name; finish(); } catch { $('#wNext').disabled = false; }
+      };
+    }
+    $('#wSkip').onclick = go;
+    $('#wSkipAll').onclick = finish;
+  };
+  draw();
 }
 
 async function loadMe() {
@@ -346,7 +474,7 @@ const TIER_INFO = {
   medium: ['Για σχολή με προπονητές (έως 5)', 'Ό,τι το Μικρό + προπονητές, ασκήσεις & προγράμματα, story για social'],
   pro: ['Για τον επιχειρηματία με μία ή περισσότερες σχολές', 'Ό,τι το Μεσαίο + απεριόριστοι προπονητές, βιτρίνα προϊόντων και εργαλεία ανάπτυξης']
 };
-async function renderRegisterGym() {
+async function renderRegisterGym(fromChoice) {
   applyTheme(null);
   const ref = store.get('ref_code') || (st.user.user_metadata || {}).ref_code || null;
   let P = null, inviter = null;
@@ -358,8 +486,7 @@ async function renderRegisterGym() {
   app.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="regForm">${authLogo()}
     ${inviter ? `<div class="join-banner">${icon('gift', 'sm')} Πρόσκληση από <b>${esc(inviter.gym_name)}</b></div>` : ''}
     <h1>Εγγραφή σχολής</h1>
-    ${hasOther ? '' : `<p class="muted small">Ο λογαριασμός <b>${esc(st.user.email)}</b> δεν είναι συνδεδεμένος με σχολή.
-      Αθλητές και προπονητές: ζητήστε από τη σχολή να σας καταχωρήσει με αυτό το email.</p>`}
+
     ${needPw ? `<div class="field"><label>Κωδικός για τον λογαριασμό σου</label><input name="pw" type="password" minlength="6" required autocomplete="new-password"></div>` : ''}
     <div class="field"><label>Όνομα σχολής</label><input name="gym" required></div>
     <div class="field"><label>Ονοματεπώνυμο ιδιοκτήτη</label><input name="owner" required></div>
@@ -373,10 +500,11 @@ async function renderRegisterGym() {
     <div class="tier-pick"><label class="tier-opt"><input type="radio" name="welcome" value="month" checked><span><b>1 μήνας δωρεάν</b><span class="small muted">Δοκιμάζεις την εφαρμογή χωρίς χρέωση${P ? ` για ${P.trial_days} ημέρες` : ''}.</span></span></label>
       <label class="tier-opt"><input type="radio" name="welcome" value="import"><span><b>Δωρεάν εισαγωγή δεδομένων</b><span class="small muted">Περνάμε εμείς τα μέλη, τα πακέτα και τις συνδρομές σου. Η χρέωση ξεκινά από την ενεργοποίηση.</span></span></label></div>
     <button class="btn block" style="margin-top:14px">Αποστολή αίτησης</button>
-    <p class="small center" style="margin-top:14px">${hasOther ? `<button type="button" class="link-btn" id="notNow">Όχι τώρα</button> · ` : ''}<button type="button" class="link-btn" id="logout">Αποσύνδεση</button></p>
+    <p class="small center" style="margin-top:14px">${hasOther ? `<button type="button" class="link-btn" id="notNow">Όχι τώρα</button> · ` : ''}${fromChoice ? `<button type="button" class="link-btn" id="regBack">Πίσω</button> · ` : ''}<button type="button" class="link-btn" id="logout">Αποσύνδεση</button></p>
   </form></div>`;
   $('#logout').onclick = () => sb.auth.signOut();
   if (hasOther) $('#notNow').onclick = () => { store.del('ref_code'); start(); };
+  if (fromChoice) $('#regBack').onclick = renderNoGym;
   $('#regForm').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), btn = $('button.btn', e.target); btn.disabled = true;
     try { if (needPw) await q(sb.auth.updateUser({ password: f.get('pw'), data: { pw_set: true } }));
@@ -388,8 +516,12 @@ async function renderRegisterGym() {
 function renderPending() {
   app.innerHTML = `<div class="auth-wrap"><div class="auth-card">${authLogo()}<h1>${esc(st.cur.gym_name)}</h1>
     <p><span class="badge ${st.cur.gym_status === 'pending' ? 'b-warn' : 'b-bad'}">${st.cur.gym_status === 'pending' ? 'Σε αναμονή έγκρισης' : 'Σε αναστολή'}</span></p>
-    <p class="muted">Θα μπορείτε να χρησιμοποιήσετε την εφαρμογή μόλις ενεργοποιηθεί το γυμναστήριο.</p>
-    <button class="btn secondary block" id="logout">Αποσύνδεση</button></div></div>`;
+    ${st.cur.gym_status === 'pending' ? `<p>Ευχαριστούμε! Ελέγχουμε την αίτηση, συνήθως <b>μέσα σε μία εργάσιμη ημέρα</b>.</p>
+      <p class="muted small">Μόλις ενεργοποιηθεί η σχολή θα σου έρθει email στο <b>${esc(st.user.email)}</b>. Δεν χρειάζεται να κάνεις τίποτα άλλο.</p>`
+      : '<p class="muted">Η σχολή είναι σε αναστολή. Για πληροφορίες επικοινωνήστε με την Omnisoft.</p>'}
+    <button class="btn block" id="pendRe">Έλεγχος ξανά</button>
+    <button class="btn secondary block" id="logout" style="margin-top:8px">Αποσύνδεση</button></div></div>`;
+  $('#pendRe').onclick = () => start();
   $('#logout').onclick = () => sb.auth.signOut();
 }
 
@@ -583,7 +715,7 @@ function shell() {
   app.innerHTML = `
     <header class="topbar"><div class="logo">${m && m.logo_url ? `<img src="${esc(m.logo_url)}" alt="">` : esc(ini)}</div>
       <div class="title grow">${esc(name)}<small>${esc(m ? m.full_name : st.user.email)} · ${esc(role)}</small></div>
-      ${st.memberships.length > 1 ? `<select id="gymSel" aria-label="Γυμναστήριο">${st.memberships.map(x =>
+      ${st.memberships.length > 1 && st.memberships.some(isStaff) ? `<select id="gymSel" aria-label="Γυμναστήριο">${st.memberships.map(x =>
         `<option value="${x.member_id}" ${x.member_id === m?.member_id ? 'selected' : ''}>${esc(x.gym_name)}</option>`).join('')}</select>` : ''}
       ${isStaff(m) && m.is_athlete && m.gym_status === 'active' ? `<button class="icon-btn" id="meBtn" title="Η προπόνησή μου" aria-label="Η προπόνησή μου">${icon('user')}</button>` : ''}
       <button class="icon-btn" id="logout" title="Αποσύνδεση" aria-label="Αποσύνδεση">${icon('logout')}</button></header>
@@ -1533,10 +1665,18 @@ async function memberSheet(m, after) {
     <div class="row" style="margin-bottom:14px"><label class="check"><input type="checkbox" name="is_athlete" ${m.is_athlete ? 'checked' : ''}>Αθλητής</label>
       ${owner ? `<label class="check"><input type="checkbox" name="is_coach" ${m.is_coach ? 'checked' : ''}>Προπονητής</label>` : ''}
       ${!isNew ? `<label class="check"><input type="checkbox" name="active" ${m.status === 'active' ? 'checked' : ''} ${m.user_id === st.user.id ? 'disabled' : ''}>Ενεργό</label>` : ''}</div>
-    ${isNew ? '<p class="small muted">Το μέλος φτιάχνει λογαριασμό με το ίδιο email και συνδέεται αυτόματα.</p>' :
-      `<div class="row between" style="margin-bottom:12px">${m.user_id ? '<span class="badge b-ok">Έχει λογαριασμό</span>' : '<span class="badge b-muted">Δεν έχει φτιάξει λογαριασμό ακόμα</span>'}</div>`}
+    ${isNew ? '<label class="check" style="margin-bottom:12px"><input type="checkbox" name="invite" checked>Στείλε του πρόσκληση με email για να μπει στην εφαρμογή</label>' :
+      `<div class="row between nowrap" id="mfAcc" style="margin-bottom:12px;gap:8px">${m.user_id ? '<span class="badge b-ok">Έχει λογαριασμό</span>' : '<span class="badge b-muted">Δεν έχει μπει στην εφαρμογή ακόμα</span>'}</div>`}
     <button class="btn block">${isNew ? 'Προσθήκη' : 'Αποθήκευση'}</button></form>`, (el, close) => {
     bindDate('mfBd');
+    if (!isNew && m.email) sb.rpc('member_accounts', { p_gym: st.cur.gym_id }).then(({ data }) => {
+      const a = (data || []).find(x => x.member_id === m.id), box = $('#mfAcc', el); if (!a || !box) return;
+      if (a.state === 'active') { box.innerHTML = '<span class="badge b-ok">Μπαίνει στην εφαρμογή</span>'; return; }
+      box.innerHTML = `<span class="small muted grow">${a.state === 'invited' ? 'Πήρε πρόσκληση' + (a.invited_at ? ' στις ' + fmtDate(a.invited_at.slice(0, 10)) : '') + ', δεν έχει μπει ακόμα'
+        : a.invited_at ? 'Πρόσκληση στις ' + fmtDate(a.invited_at.slice(0, 10)) : 'Δεν έχει μπει στην εφαρμογή ακόμα'}</span>
+        <button type="button" class="btn secondary small nowrap" id="mfInv">${icon('send', 'sm')}${a.invited_at ? 'Ξανά' : 'Πρόσκληση'}</button>`;
+      $('#mfInv', el).onclick = () => inviteMembers([m.id]);
+    });
     $('#mf', el).onsubmit = async e => {
       e.preventDefault(); const f = e.target;
       const row = { full_name: f.full_name.value.trim(), phone: f.phone.value || null, goal: f.goal.value || null,
@@ -1547,7 +1687,8 @@ async function memberSheet(m, after) {
       if (owner) row.is_coach = f.is_coach.checked;
       try {
         if (!isNew && !m.email && f.email.value.trim()) row.email = f.email.value.trim().toLowerCase();
-        if (isNew) await q(sb.from('gym_members').insert({ ...row, gym_id: st.cur.gym_id, email: f.email.value.trim() }));
+        if (isNew) { const nm = await q(sb.from('gym_members').insert({ ...row, gym_id: st.cur.gym_id, email: f.email.value.trim() }).select('id').single());
+          if (f.invite?.checked) inviteMembers([nm.id]); }
         else { if (f.active && !f.active.disabled) row.status = f.active.checked ? 'active' : 'inactive';
                await q(sb.from('gym_members').update(row).eq('id', m.id)); }
         close(); toast('Αποθηκεύτηκε'); after && after();
@@ -1555,13 +1696,29 @@ async function memberSheet(m, after) {
     };
   });
 }
+// Πρόσκληση μελών με email (Edge Function «account»): ορίζουν κωδικό και μπαίνουν κατευθείαν στη σχολή
+async function inviteMembers(ids) {
+  try {
+    const { data, error } = await sb.functions.invoke('account', { body: { action: 'invite_member', member_ids: ids } });
+    if (error) throw error;
+    const R = Object.values(data.results || {}), n = k => R.filter(x => x === k).length;
+    const sent = n('sent') + n('resent');
+    if (ids.length === 1) toast({ sent: 'Στάλθηκε η πρόσκληση', resent: 'Στάλθηκε ξανά σύνδεσμος εισόδου', too_soon: 'Στάλθηκε πριν λίγο, ξαναδοκιμάστε σε 1 ώρα',
+      active: 'Μπαίνει ήδη στην εφαρμογή', no_email: 'Χρειάζεται email', inactive: 'Το μέλος είναι ανενεργό' }[R[0]] || 'Δεν στάλθηκε η πρόσκληση', !['sent', 'resent', 'active'].includes(R[0]));
+    else toast(`Στάλθηκαν ${sent} προσκλήσεις` + (n('too_soon') ? ` · ${n('too_soon')} είχαν πάρει πριν λίγο` : '') + (n('no_email') ? ` · ${n('no_email')} χωρίς email` : ''));
+    return sent;
+  } catch { toast('Δεν στάλθηκε η πρόσκληση', true); return 0; }
+}
 routes.team = view => routes.members(view, 'team');
 routes.members = async (view, mode) => {
-  const [ms, progs] = await Promise.all([q(sb.from('gym_members').select('*').eq('gym_id', st.cur.gym_id).order('full_name')),
-    q(sb.from('programs').select('id, athlete_id').eq('gym_id', st.cur.gym_id).eq('active', true))]);
+  const [ms, progs, accs] = await Promise.all([q(sb.from('gym_members').select('*').eq('gym_id', st.cur.gym_id).order('full_name')),
+    q(sb.from('programs').select('id, athlete_id').eq('gym_id', st.cur.gym_id).eq('active', true)),
+    sb.rpc('member_accounts', { p_gym: st.cur.gym_id }).then(r => r.data || [])]);
+  const ACC = Object.fromEntries(accs.map(a => [a.member_id, a]));
+  const noApp = m => m.status === 'active' && (ACC[m.id] ? ACC[m.id].state !== 'active' : !m.user_id);
   const progOf = Object.fromEntries(progs.filter(p => p.athlete_id).map(p => [p.athlete_id, p.id]));
   const TABS = [['active', 'Ενεργά', m => m.status === 'active'], ['ath', 'Αθλητές', m => m.status === 'active' && m.is_athlete],
-    ['staff', 'Προπονητές', m => m.status === 'active' && (m.is_coach || m.is_owner)], ['nolog', 'Χωρίς λογαριασμό', m => m.status === 'active' && !m.user_id],
+    ['staff', 'Προπονητές', m => m.status === 'active' && (m.is_coach || m.is_owner)], ['nolog', 'Χωρίς λογαριασμό', noApp],
     ['inactive', 'Ανενεργά', m => m.status !== 'active']];
   if (mode === 'team') TABS.splice(0, TABS.length, ['staff', 'Ενεργοί', m => m.status === 'active' && (m.is_coach || m.is_owner)],
     ['inactive', 'Ανενεργοί', m => m.status !== 'active' && (m.is_coach || m.is_owner)]);
@@ -1574,12 +1731,17 @@ routes.members = async (view, mode) => {
     <div id="hint"></div><div class="card rows" id="list"></div>`;
   const draw = () => {
     const f = TABS.find(t => t[0] === tab)[2];
-    $('#hint').innerHTML = tab === 'nolog' ? `<p class="small muted" style="margin:0 0 8px">Δεν έχουν φτιάξει λογαριασμό: δεν βλέπουν το πρόγραμμα στο κινητό. Πατήστε ${icon('print', 'sm')} για να το τυπώσετε.</p>` : '';
+    const invitable = ms.filter(m => noApp(m) && m.email);
+    $('#hint').innerHTML = tab === 'nolog' ? `<div class="card row nowrap" style="gap:10px"><div class="grow small">Δεν μπαίνουν ακόμα στην εφαρμογή. Στείλτε τους πρόσκληση με email,
+      ή πατήστε ${icon('print', 'sm')} για να τυπώσετε το πρόγραμμα.</div>${invitable.length ? `<button class="btn small nowrap" id="invAll">${icon('send', 'sm')}Πρόσκληση (${invitable.length})</button>` : ''}</div>` : '';
+    const ia = $('#invAll'); if (ia) ia.onclick = () => confirmSheet('Πρόσκληση', `Να σταλεί email πρόσκλησης σε ${invitable.length} μέλη; Όσοι πήραν την τελευταία ώρα παραλείπονται.`, 'Αποστολή',
+      async () => { ia.disabled = true; await inviteMembers(invitable.map(m => m.id)); route(); });
     const list = ms.filter(m => f(m) && (m.full_name + (m.email || '')).toLowerCase().includes(search));
     $('#list').innerHTML = list.map(m => `<div class="mrow" data-id="${m.id}">${avatar(m.full_name, 'sm', m.id)}
       <div class="grow" style="min-width:0"><div class="row nowrap" style="gap:6px"><b class="ellipsis">${esc(m.full_name)}</b>
         ${m.is_owner ? '<span class="badge b-brand">Ιδιοκτ.</span>' : m.is_coach ? '<span class="badge b-info">Προπ.</span>' : ''}
-        ${!m.user_id && tab !== 'nolog' ? '<span class="badge b-warn" title="Χωρίς λογαριασμό">χωρίς λογ.</span>' : ''}</div>
+        ${noApp(m) && tab !== 'nolog' ? '<span class="badge b-warn" title="Δεν μπαίνει στην εφαρμογή">χωρίς λογ.</span>' : ''}
+        ${tab === 'nolog' && ACC[m.id]?.invited_at ? `<span class="badge b-info">πρόσκληση ${fmtDate(ACC[m.id].invited_at.slice(0, 10)).slice(0, 5)}</span>` : ''}</div>
         <div class="tiny muted ellipsis">${esc(m.email || m.phone || '')}${m.notes ? ` · <span title="${esc(m.notes)}">📝 ${esc(m.notes)}</span>` : ''}</div></div>
       ${tab === 'nolog' && m.is_athlete ? (progOf[m.id] ? `<button class="icon-btn" data-print="${m.id}" title="Εκτύπωση προγράμματος" aria-label="Εκτύπωση προγράμματος">${icon('print', 'sm')}</button>`
         : '<span class="tiny muted">χωρίς πρόγραμμα</span>') : icon('right', 'sm')}</div>`).join('')
@@ -2137,7 +2299,8 @@ routes.profile = async view => {
       <div style="margin-top:6px">${line('Τηλέφωνο', me.phone ? esc(me.phone) : null)}${line('Ηλικία', age ? age + ' ετών' : null)}
         ${line('Ύψος', me.height_cm ? me.height_cm + ' εκ.' : null)}${line('Στόχος', me.goal ? esc(me.goal) : null)}</div>
       <div style="padding-top:9px;border-top:1px solid var(--line)"><span class="muted small">Σχόλια για τον προπονητή</span>
-        <div style="margin-top:4px;white-space:pre-wrap">${me.athlete_notes ? esc(me.athlete_notes) : '<span class="muted small">π.χ. τραυματισμοί, ώρες που μπορώ</span>'}</div></div></div>`;
+        <div style="margin-top:4px;white-space:pre-wrap">${me.athlete_notes ? esc(me.athlete_notes) : '<span class="muted small">π.χ. τραυματισμοί, ώρες που μπορώ</span>'}</div></div></div>
+    <p class="center small" style="margin:18px 0 6px"><button class="link-btn muted" id="accBtn">${icon('cog', 'sm')} Λογαριασμός</button></p>`;
 
   if (bw.length > 1) {
     const xs = bw.slice().reverse(), brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#d71920';
@@ -2147,6 +2310,7 @@ routes.profile = async view => {
         scales: { x: { ticks: { maxTicksLimit: 5, maxRotation: 0 } }, y: { ticks: { maxTicksLimit: 6, callback: v => fmtNum(Math.round(v * 10) / 10) + ' κ.' } } } } }));
   }
   $('#myPhoto').onclick = () => photoSheet(id, () => { shell(); route(); });
+  $('#accBtn').onclick = accountSheet;
   $('#addBw').onclick = () => sheet('Καταγραφή βάρους', `<form id="bwF">
       <div class="field"><label>Κιλά</label><input name="w" inputmode="decimal" required value="${last ? fmtNum(last.weight_kg) : ''}" style="font-size:24px;font-weight:700"></div>
       <div class="field"><label>Ημερομηνία</label>${dateField('bwD', todayISO())}</div>
@@ -2180,6 +2344,40 @@ routes.profile = async view => {
 };
 
 routes.history = view => { location.replace('#/progress'); };
+
+// Λογαριασμός (από το Προφίλ): κωδικός, σχολές, και πολύ διακριτικά η αποχώρηση από σχολή
+function accountSheet() {
+  const others = st.memberships.filter(m => m.member_id !== st.cur.member_id && m.gym_status === 'active');
+  sheet('Λογαριασμός', `<div class="card" style="margin:0 0 10px"><div class="small muted">Σύνδεση με</div><b>${esc(st.user.email)}</b>
+      <div class="tiny muted" style="margin-top:4px">Μπορείς να μπαίνεις και με το κινητό που έχεις στο προφίλ σου.</div></div>
+    <button class="btn secondary block" id="acPw">${icon('lock', 'sm')}Αλλαγή κωδικού</button>
+    ${others.length ? `<h3 style="margin:16px 0 6px">Οι σχολές μου</h3>
+      <div class="card" style="padding:2px 12px;margin:0"><div class="row nowrap" style="padding:9px 0"><b class="grow">${esc(st.cur.gym_name)}</b><span class="badge b-ok">τώρα</span></div>
+      ${others.map(m => `<button class="row nowrap hist-row" data-sw="${m.member_id}" style="border-top:1px solid var(--line)"><b class="grow" style="text-align:left">${esc(m.gym_name)}</b>${icon('right', 'sm')}</button>`).join('')}</div>` : ''}
+    <button class="btn ghost block" id="acOut" style="margin-top:14px">${icon('logout', 'sm')}Αποσύνδεση</button>
+    <p class="center" style="margin:22px 0 0"><button class="link-btn tiny muted" id="acLeave" style="font-weight:400">Αποχώρηση από ${esc(st.cur.gym_name)}</button></p>`, (el, close) => {
+    $('#acPw', el).onclick = () => { close(); sheet('Αλλαγή κωδικού', `<form id="pwF"><div class="field"><label>Νέος κωδικός</label><input type="password" name="p1" minlength="6" required autocomplete="new-password"></div>
+        <div class="field"><label>Επανάληψη</label><input type="password" name="p2" minlength="6" required autocomplete="new-password"></div>
+        <button class="btn block">Αποθήκευση</button></form>`, (el2, close2) => {
+      $('#pwF', el2).onsubmit = async e => { e.preventDefault(); const f = e.target;
+        if (f.p1.value !== f.p2.value) return toast('Οι κωδικοί δεν ταιριάζουν', true);
+        try { await q(sb.auth.updateUser({ password: f.p1.value, data: { pw_set: true } })); close2(); toast('Ο κωδικός άλλαξε'); } catch {} }; }); };
+    $$('[data-sw]', el).forEach(b => b.onclick = () => { store.set('gym_member', b.dataset.sw); st.cur = st.memberships.find(x => x.member_id === b.dataset.sw);
+      close(); loadPhotos().then(() => { shell(); location.hash = '#/'; route(); }); });
+    $('#acOut', el).onclick = () => { close(); sb.auth.signOut(); };
+    $('#acLeave', el).onclick = () => { close(); sheet('Αποχώρηση', `<p>Θα φύγεις από <b>${esc(st.cur.gym_name)}</b>: δεν θα βλέπεις τα προγράμματα, τα ραντεβού και τα μηνύματα της σχολής.</p>
+        <p class="small muted">Αν θέλεις απλώς να σταματήσεις για λίγο, μίλα με τον προπονητή σου για πάγωμα της συνδρομής. Το ιστορικό σου μένει στη σχολή.</p>
+        <div class="field"><label>Θες να μας πεις γιατί; (προαιρετικά)</label><textarea id="lvR" rows="2"></textarea></div>
+        ${has('messages') ? `<button class="btn block" id="lvMsg">${icon('chat', 'sm')}Μίλα πρώτα με τη σχολή</button>` : ''}
+        <button class="btn ghost block danger-t" id="lvGo" style="margin-top:8px">Αποχώρηση</button>`, (el3, close3) => {
+      const m = $('#lvMsg', el3); if (m) m.onclick = () => { close3(); location.hash = '#/messages'; };
+      $('#lvGo', el3).onclick = async () => {
+        try { const r = await q(sb.rpc('leave_gym', { p_gym: st.cur.gym_id, p_reason: $('#lvR', el3).value }));
+          if (r?.message_id) pushNotify({ message_id: r.message_id });
+          close3(); store.del('gym_member'); toast('Αποχώρησες από τη σχολή'); await start(); } catch {} };
+    }); };
+  });
+}
 
 // Ιστορικό αθλητή: γραφήματα (εβδομάδα/μήνας, ανά δραστηριότητα, κιλά ανά άσκηση) + λίστα προπονήσεων
 routes.progress = async view => {
@@ -4086,7 +4284,10 @@ const ADMIN = {
       bindDate('gpaid'); bindDate('gbill');
       let refWas = '';
       sb.from('gym_referrals').select('referrer_gym').eq('referred_gym', g.id).then(({ data }) => { refWas = data?.[0]?.referrer_gym || ''; const x = $('#gref', el); if (x) x.value = refWas; });
-      $$('[data-st]', el).forEach(b => b.onclick = async () => { await q(sb.rpc('approve_gym', { p_gym: g.id, p_active: b.dataset.st === '1' }));
+      $$('[data-st]', el).forEach(b => b.onclick = async () => { const first = b.dataset.st === '1' && !g.approved_at;
+        await q(sb.rpc('approve_gym', { p_gym: g.id, p_active: b.dataset.st === '1' }));
+        if (first) sb.functions.invoke('account', { body: { action: 'gym_approved', gym_id: g.id } })
+          .then(({ data }) => toast(data?.sent ? 'Στάλθηκε email στον ιδιοκτήτη' : 'Δεν στάλθηκε email στον ιδιοκτήτη', !data?.sent));
         close(); toast(b.dataset.st === '1' ? 'Εγκρίθηκε' : 'Τέθηκε σε αναστολή'); route(); });
       $('#gf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
         if (f.referrer.value !== refWas) await q(sb.rpc('admin_set_referrer', { p_gym: g.id, p_referrer: f.referrer.value || null }));
@@ -4220,6 +4421,8 @@ async function start() {
   st.user = data.session?.user || null;
   if (!st.user) { try { sessionStorage.removeItem('pw_recovery'); } catch {} return renderAuth(); }
   if (needsNewPassword()) return renderNewPassword();
+  const md0 = st.user.user_metadata || {};
+  if (md0.invited_member && !md0.pw_set) return renderNewPassword(true);   // ήρθε από πρόσκληση της σχολής: ορίζει κωδικό
   try { await loadMe(); } catch { return; }
   if (!(await privacyAccepted())) return renderPrivacy();
   syncDisplayName(); syncPush();
@@ -4230,28 +4433,34 @@ async function start() {
       store.set('gym_member', r.member_id); await loadMe();
       toast(r.new ? `Καλώς ήρθες στο ${r.gym_name}!` : `Είσαι ήδη μέλος στο ${r.gym_name}`); } catch {}
   }
-  if (!st.memberships.length && !st.isAdmin) return renderRegisterGym();
+  if (!st.memberships.length && !st.isAdmin) return store.get('ref_code') ? renderRegisterGym() : renderNoGym();
   if (store.get('ref_code') && !st.memberships.some(m => m.is_owner)) return renderRegisterGym();
   if (st.cur && st.cur.gym_status !== 'active' && !st.isAdmin && !st.memberships.some(m => m.gym_status === 'active')) return renderPending();
+  if (st.cur && st.cur.is_athlete && !isStaff(st.cur) && st.cur.gym_status === 'active'
+      && !(st.user.user_metadata || {}).onboarded && store.get('onb_' + st.user.id) !== '1') return renderWelcome();
   shell(); route();
 }
 function needsNewPassword() { try { return sessionStorage.getItem('pw_recovery') === '1'; } catch { return false; } }
 // Νέος κωδικός μετά από «Ξέχασα τον κωδικό»: ολόκληρη οθόνη, δεν κλείνει μέχρι να αλλάξει ο κωδικός
-function renderNewPassword() {
+function renderNewPassword(setup) {
   applyTheme(null);
+  const gname = (st.user?.user_metadata || {}).gym_name;
   app.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="npForm">${authLogo()}
-    <h1>Νέος κωδικός</h1><p class="small muted">${esc(st.user?.email || '')}</p>
+    <h1>${setup ? 'Καλώς ήρθες!' : 'Νέος κωδικός'}</h1>
+    ${setup ? `<p class="small">${gname ? `Η σχολή <b>${esc(gname)}</b> σε προσκάλεσε στην εφαρμογή. ` : ''}Όρισε έναν κωδικό για να μπαίνεις.</p>` : ''}
+    <p class="small muted">${esc(st.user?.email || '')}</p>
     <div class="field"><label>Νέος κωδικός</label><input type="password" name="p1" minlength="6" required autocomplete="new-password"></div>
     <div class="field"><label>Επανάληψη κωδικού</label><input type="password" name="p2" minlength="6" required autocomplete="new-password"></div>
     <button class="btn block">Αποθήκευση κωδικού</button>
     <p class="small center" style="margin-top:14px"><button type="button" class="link-btn" id="npOut">Ακύρωση</button></p>
   </form></div>`;
   $('#npOut').onclick = () => { try { sessionStorage.removeItem('pw_recovery'); } catch {} sb.auth.signOut(); };
+  if (setup) $('#npOut').textContent = 'Αποσύνδεση';
   $('#npForm').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
     if (f.p1.value !== f.p2.value) return toast('Οι κωδικοί δεν ταιριάζουν', true);
     const b = $('button.btn', f); b.disabled = true;
-    try { await q(sb.auth.updateUser({ password: f.p1.value }));
+    try { await q(sb.auth.updateUser({ password: f.p1.value, data: { pw_set: true } }));
       try { sessionStorage.removeItem('pw_recovery'); } catch {}
       toast('Ο κωδικός άλλαξε'); await start(); } catch { b.disabled = false; }
   };

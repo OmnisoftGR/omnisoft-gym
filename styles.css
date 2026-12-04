@@ -685,3 +685,18 @@ button.hist-row { cursor: pointer; }
 .hc-row { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); transition: background .3s; }
 .hc-row.moved { background: var(--brand-soft); }
 .hc-row .icon-btn { width: 34px; height: 34px; }
+/* Εγγραφή / καλωσόρισμα */
+.big-ico { width: 64px; height: 64px; margin: 4px auto 6px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.big-ico .i { width: 30px; height: 30px; }
+.choice { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px; margin: 0 0 10px; background: var(--card);
+  border: 1.5px solid var(--line); border-radius: var(--radius); font: inherit; color: var(--text); cursor: pointer; }
+.choice > .i { color: var(--brand); flex: none; }
+.choice > span { display: flex; flex-direction: column; gap: 2px; }
+.choice:active, .choice:hover { border-color: var(--brand); }
+.welcome h1 { text-align: center; }
+.welcome > p { text-align: center; }
+.welcome .dots { display: flex; gap: 6px; }
+.welcome .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.welcome .dots i.on { background: var(--brand); width: 22px; border-radius: 4px; }
+.welcome .dots i.done { background: var(--brand); opacity: .45; }
+.steps-ol { text-align: left; margin: 10px 0 0; padding-left: 22px; line-height: 1.8; }
