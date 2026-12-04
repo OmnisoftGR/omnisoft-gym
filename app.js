@@ -42,6 +42,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 // Πρόσκληση νέας σχολής από άλλη σχολή: ?ref=<κωδικός σύστασης> → κρατιέται μέχρι την εγγραφή της σχολής
 (() => { const r = new URLSearchParams(location.search).get('ref');
   if (r && /^[a-z0-9]{6,16}$/i.test(r)) { store.set('ref_code', r.toUpperCase()); history.replaceState(null, '', location.pathname + location.hash); } })();
+// Από email «Νέο μήνυμα»: ?open=messages → μετά τη σύνδεση ανοίγουν τα Μηνύματα
+(() => { if (new URLSearchParams(location.search).get('open') === 'messages') { try { sessionStorage.setItem('open_after', 'messages'); } catch {} } })();
 const isStaff = m => !!(m && (m.is_owner || m.is_coach) && m.gym_status === 'active');
 // Πακέτα εφαρμογής και δυνατότητες: ο ιδιοκτήτης ενεργοποιεί/απενεργοποιεί από τις Ρυθμίσεις όσα περιλαμβάνει το πακέτο του
 const TIERS = { small: 'Μικρό', medium: 'Μεσαίο', pro: 'Pro' };
@@ -4458,7 +4460,9 @@ async function start() {
   if (!st.memberships.length && !st.isAdmin) return store.get('ref_code') ? renderRegisterGym() : renderNoGym();
   if (store.get('ref_code') && !st.memberships.some(m => m.is_owner)) return renderRegisterGym();
   if (st.cur && st.cur.gym_status !== 'active' && !st.isAdmin && !st.memberships.some(m => m.gym_status === 'active')) return renderPending();
-  if (st.cur && st.cur.is_athlete && !isStaff(st.cur) && st.cur.gym_status === 'active'
+  try { if (sessionStorage.getItem('open_after') === 'messages') { sessionStorage.removeItem('open_after');
+    history.replaceState(null, '', location.pathname + '#/messages'); } } catch {}
+  if (location.hash !== '#/messages' && st.cur && st.cur.is_athlete && !isStaff(st.cur) && st.cur.gym_status === 'active'
       && !(st.user.user_metadata || {}).onboarded && store.get('onb_' + st.user.id) !== '1') return renderWelcome();
   shell(); route();
 }

@@ -8,10 +8,12 @@
 <tr><td style="padding:28px;">
 {{ if .Data.approved_gym }}<h1 style="font-size:22px;margin:0 0 12px;">🎉 Η σχολή σας ενεργοποιήθηκε!</h1>
 <p style="font-size:16px;line-height:1.6;margin:0 0 12px;">Η <b>{{ .Data.approved_gym }}</b> είναι έτοιμη. Μπείτε στην εφαρμογή: ο <b>οδηγός πρώτων βημάτων</b> στην αρχική σελίδα σάς δείχνει τι να στήσετε πρώτα (δραστηριότητες, ωράρια, πακέτα, αθλητές).</p>
-<p style="font-size:16px;line-height:1.6;margin:0;">Το κουμπί σας συνδέει κατευθείαν, χωρίς κωδικό.</p>{{ else }}<h1 style="font-size:22px;margin:0 0 12px;">Σύνδεση στην εφαρμογή</h1>
+<p style="font-size:16px;line-height:1.6;margin:0;">Το κουμπί σας συνδέει κατευθείαν, χωρίς κωδικό.</p>{{ else if .Data.notify_gym }}<h1 style="font-size:22px;margin:0 0 12px;">Νέο μήνυμα από {{ .Data.notify_from }}</h1>
+<p style="font-size:16px;line-height:1.6;margin:0 0 12px;padding:14px 16px;background:#f3f4f6;border-radius:12px;white-space:pre-wrap;">{{ .Data.notify_body }}</p>
+<p style="font-size:14px;line-height:1.6;margin:0;color:#6b7280;">Πάτα το κουμπί για να απαντήσεις. Σε συνδέει κατευθείαν στην εφαρμογή της {{ .Data.notify_gym }}.<br>Θες να τα παίρνεις αμέσως στο κινητό; Άνοιξε την εφαρμογή → Μηνύματα → «Ενεργοποίηση».</p>{{ else }}<h1 style="font-size:22px;margin:0 0 12px;">Σύνδεση στην εφαρμογή</h1>
 <p style="font-size:16px;line-height:1.6;margin:0;">Πατήστε το κουμπί για να συνδεθείτε χωρίς κωδικό. Ο σύνδεσμος ισχύει για περιορισμένο χρόνο και μόνο μία φορά.</p>{{ end }}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;"><tr><td style="background:#d71920;border-radius:10px;">
-<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 26px;color:#ffffff;font-weight:700;font-size:16px;text-decoration:none;">{{ if .Data.approved_gym }}Μπείτε στη σχολή σας{{ else }}Σύνδεση{{ end }}</a></td></tr></table>
+<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 26px;color:#ffffff;font-weight:700;font-size:16px;text-decoration:none;">{{ if .Data.approved_gym }}Μπείτε στη σχολή σας{{ else if .Data.notify_gym }}Άνοιξε το μήνυμα{{ else }}Σύνδεση{{ end }}</a></td></tr></table>
 <p style="font-size:13px;color:#6b7280;margin:0 0 18px;">Αν το κουμπί δεν λειτουργεί, αντιγράψτε αυτόν τον σύνδεσμο στον browser:<br>
 <a href="{{ .ConfirmationURL }}" style="color:#6b7280;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
 </td></tr>

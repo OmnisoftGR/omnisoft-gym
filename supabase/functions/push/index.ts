@@ -1,6 +1,7 @@
 // Omnisoft Gym — Edge Function «push»: στέλνει Web Push ειδοποιήσεις μετά από νέο μήνυμα.
 // Κλήση από την εφαρμογή (με το JWT του χρήστη): { message_id } για μηνύματα γυμναστηρίου ή { support_message_id } για υποστήριξη.
 // Ελέγχει ότι ο καλών είναι ο αποστολέας, βρίσκει τους παραλήπτες και τις συσκευές τους και στέλνει.
+// Όσοι δεν έχουν συσκευή με ειδοποιήσεις παίρνουν email για τις προσωπικές συνομιλίες.
 // Κλήση από το pg_cron: { cron: "expiring" } με κεφαλίδα x-cron-key → υπενθύμιση λήξης συνδρομής στους αθλητές.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -40,6 +41,32 @@ async function sendTo(admin: any, items: { userIds: string[]; payload: Record<st
   return { sent, devices };
 }
 
+// Email μέσω Supabase Auth: το πρότυπο «Magic Link» δείχνει το μήνυμα όσο υπάρχουν τα notify_* στα στοιχεία του χρήστη.
+// Το κουμπί του email συνδέει τον χρήστη και ανοίγει τα μηνύματα (?open=messages).
+async function emailFallback(admin: any, userIds: string[], c: { thread: string; gym: string; from: string; body: string }) {
+  const { data: subs } = await admin.from("push_subscriptions").select("user_id").in("user_id", userIds);
+  const withPush = new Set((subs || []).map((s: any) => s.user_id));
+  const targets = userIds.filter((u) => !withPush.has(u));
+  if (!targets.length) return 0;
+  const { data: logs } = await admin.from("msg_email_log").select("user_id, sent_at").eq("thread_id", c.thread).in("user_id", targets);
+  const recent = new Set((logs || []).filter((l: any) => Date.now() - new Date(l.sent_at).getTime() < 2 * 3600e3).map((l: any) => l.user_id));
+  const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+  let n = 0;
+  for (const uid of targets) {
+    if (recent.has(uid)) continue;
+    const { data: u } = await admin.auth.admin.getUserById(uid);
+    if (!u?.user?.email) continue;
+    const md = u.user.user_metadata || {};
+    await admin.auth.admin.updateUserById(uid, { user_metadata: { ...md, notify_gym: c.gym, notify_from: c.from, notify_body: c.body } });
+    const { error } = await anon.auth.signInWithOtp({ email: u.user.email, options: { shouldCreateUser: false, emailRedirectTo: APP + "?open=messages" } });
+    await admin.auth.admin.updateUserById(uid, { user_metadata: { ...md, notify_gym: null, notify_from: null, notify_body: null } });
+    if (error) { console.log("email fallback failed", error.message); continue; }
+    await admin.from("msg_email_log").upsert({ user_id: uid, thread_id: c.thread, sent_at: new Date().toISOString() });
+    n++;
+  }
+  return n;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -76,6 +103,7 @@ Deno.serve(async (req) => {
 
     let userIds: string[] = [];
     let payload: Record<string, unknown> = {};
+    let emailCtx: { thread: string; gym: string; from: string; body: string } | null = null;
 
     if (body.message_id) {
       const { data: m, error: me } = await admin.from("gym_messages").select("id, gym_id, thread_id, sender_user, sender_member, sender_name, title, body, from_staff").eq("id", body.message_id).maybeSingle();
@@ -93,6 +121,7 @@ Deno.serve(async (req) => {
       userIds = (mem || []).map((r: any) => r.user_id).filter(Boolean);
       const { data: gg } = await admin.from("gyms").select("name").eq("id", m.gym_id).maybeSingle();
       const gym = gg?.name || "Γυμναστήριο";
+      if (m.thread_id) emailCtx = { thread: m.thread_id, gym, from: m.from_staff ? gym : (m.sender_name || ""), body: cut(m.body, 300) };
       payload = m.thread_id
         ? { title: m.from_staff ? gym : (m.sender_name || "Νέο μήνυμα"), body: cut(m.body, 180), url: APP + "#/messages/thread-" + m.thread_id, tag: "t-" + m.thread_id }
         : { title: m.title ? `${gym}: ${m.title}` : gym, body: cut(m.body, 180), url: APP + "#/messages/ann", tag: "a-" + m.id };
@@ -114,8 +143,11 @@ Deno.serve(async (req) => {
     userIds = [...new Set(userIds)].filter((u) => u !== caller);
     if (!userIds.length) return json({ sent: 0, reason: "no_recipient_users" });
     const r = await sendTo(admin, [{ userIds, payload }]);
-    console.log("push", JSON.stringify({ recipients: userIds.length, ...r }));
-    return json(r);
+    // Όσοι δεν έχουν καμία συσκευή με ειδοποιήσεις: email (μόνο προσωπικές συνομιλίες)
+    let emails = 0;
+    if (emailCtx) emails = await emailFallback(admin, userIds, emailCtx);
+    console.log("push", JSON.stringify({ recipients: userIds.length, ...r, emails }));
+    return json({ ...r, emails });
   } catch (e) {
     console.log("push 500", String(e));
     return json({ error: String(e) }, 500);
