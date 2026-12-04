@@ -3881,16 +3881,38 @@ async function pushState() {
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
 async function enablePush() {
+  let step = 'permission';
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { toast('Δεν δόθηκε άδεια για ειδοποιήσεις', true); return false; }
-    const reg = await navigator.serviceWorker.ready;
+    if (perm !== 'granted') { toast(perm === 'denied' ? 'Οι ειδοποιήσεις είναι μπλοκαρισμένες. Επιτρέψτε τες από τις ρυθμίσεις του browser για αυτή τη σελίδα.' : 'Δεν δόθηκε άδεια για ειδοποιήσεις', true); return false; }
+    step = 'service-worker';
+    if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register('sw.js');
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('service worker timeout')), 8000))]);
+    step = 'subscribe';
+    const key = b64ToU8(window.APP_CONFIG.vapidPublicKey);
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(window.APP_CONFIG.vapidPublicKey) });
+    if (sub && !sub.toJSON().keys?.p256dh) { await sub.unsubscribe().catch(() => {}); sub = null; }
+    if (!sub) {
+      try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); }
+      catch (e) {   // παλιά συνδρομή με άλλο κλειδί: την ακυρώνουμε και ξαναδοκιμάζουμε
+        const old = await reg.pushManager.getSubscription(); if (!old) throw e;
+        await old.unsubscribe(); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }
+    }
+    step = 'save';
     const j = sub.toJSON();
     await q(sb.rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 200) }));
     toast('Οι ειδοποιήσεις ενεργοποιήθηκαν'); return true;
-  } catch (e) { toast('Δεν ενεργοποιήθηκαν οι ειδοποιήσεις', true); return false; }
+  } catch (e) {
+    const msg = `${e?.name || ''} ${e?.message || e}`.trim();
+    const noService = navigator.brave || /push service|not available|AbortError/i.test(msg);
+    sheet('Δεν ενεργοποιήθηκαν οι ειδοποιήσεις', `<p>${noService && step === 'subscribe'
+      ? 'Αυτός ο browser δεν έχει υπηρεσία ειδοποιήσεων (συμβαίνει π.χ. στον Brave ή σε browser μέσα από άλλες εφαρμογές). Ανοίξτε την εφαρμογή στον <b>Chrome</b> (Android/υπολογιστής) ή από την αρχική οθόνη στο <b>iPhone</b>.'
+      : 'Κάτι δεν πήγε καλά. Δοκιμάστε ξανά σε λίγο ή ανοίξτε την εφαρμογή από την αρχική οθόνη του κινητού.'}</p>
+      <p class="tiny muted">Λεπτομέρειες για την υποστήριξη: ${esc(step)} · ${esc(msg).slice(0, 200)}</p>
+      <button class="btn block" data-close>Εντάξει</button>`);
+    console.warn('enablePush', step, e); return false;
+  }
 }
 // Κάθε φορά που ανοίγει η εφαρμογή: αν υπάρχει άδεια, ανανεώνουμε τη συνδρομή της συσκευής για τον τρέχοντα χρήστη
 async function syncPush() {
