@@ -1,6 +1,7 @@
 // Omnisoft Gym — Edge Function «push»: στέλνει Web Push ειδοποιήσεις μετά από νέο μήνυμα.
 // Κλήση από την εφαρμογή (με το JWT του χρήστη): { message_id } για μηνύματα γυμναστηρίου ή { support_message_id } για υποστήριξη.
 // Ελέγχει ότι ο καλών είναι ο αποστολέας, βρίσκει τους παραλήπτες και τις συσκευές τους και στέλνει.
+// Κλήση από το pg_cron: { cron: "expiring" } με κεφαλίδα x-cron-key → υπενθύμιση λήξης συνδρομής στους αθλητές.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -12,12 +13,60 @@ const CORS = {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const APP = "https://omnisoftgr.github.io/omnisoft-gym/";
 const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+const DAYS = ["Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
+const fmt = (iso: string) => { const [, m, d] = iso.split("-"); return `${DAYS[new Date(iso + "T12:00:00Z").getUTCDay()]} ${d}/${m}`; };
+
+async function sendTo(admin: any, items: { userIds: string[]; payload: Record<string, unknown> }[]) {
+  const { data: cfg } = await admin.rpc("get_push_config");
+  if (!cfg?.vapid_public || !cfg?.vapid_private) throw new Error("push not configured");
+  webpush.setVapidDetails(cfg.vapid_subject || "mailto:info@omnisoft.gr", cfg.vapid_public, cfg.vapid_private);
+  let sent = 0, devices = 0;
+  const dead: string[] = [];
+  for (const it of items) {
+    if (!it.userIds.length) continue;
+    const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", it.userIds);
+    devices += (subs || []).length;
+    await Promise.all((subs || []).map(async (s: any) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(it.payload), { TTL: 86400 });
+        sent++;
+      } catch (e: any) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) dead.push(s.endpoint);
+      }
+    }));
+  }
+  if (dead.length) await admin.from("push_subscriptions").delete().in("endpoint", dead);
+  return { sent, devices };
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+    // Υπενθύμιση λήξης συνδρομής (pg_cron, κάθε πρωί)
+    const cronKey = req.headers.get("x-cron-key");
+    if (cronKey) {
+      const { data: key } = await admin.rpc("get_cron_key");
+      if (!key || cronKey !== key) return json({ error: "forbidden" }, 403);
+      const body = await req.json().catch(() => ({}));
+      if (body.cron !== "expiring") return json({ error: "bad request" }, 400);
+      const { data: rows, error } = await admin.rpc("expiring_reminders");
+      if (error) return json({ error: error.message }, 500);
+      const items = (rows || []).map((r: any) => ({
+        userIds: [r.user_id],
+        payload: {
+          title: r.gym_name,
+          body: r.kind === "v1"
+            ? `Σου μένει 1 επίσκεψη στο πακέτο «${r.plan_name}». Ανανέωσέ το στη σχολή.`
+            : `Η συνδρομή σου «${r.plan_name}» λήγει ${r.end_date ? fmt(r.end_date) : "σύντομα"}. Ανανέωσέ τη στη σχολή.`,
+          url: APP + "#/card", tag: "sub-" + r.kind,
+        },
+      }));
+      return json({ reminders: items.length, ...(await sendTo(admin, items)) });
+    }
+
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: ud, error: ue } = await admin.auth.getUser(token);
     if (ue || !ud?.user) return json({ error: "unauthorized" }, 401);
@@ -53,24 +102,7 @@ Deno.serve(async (req) => {
 
     userIds = [...new Set(userIds)].filter((u) => u !== caller);
     if (!userIds.length) return json({ sent: 0 });
-
-    const { data: cfg } = await admin.rpc("get_push_config");
-    if (!cfg?.vapid_public || !cfg?.vapid_private) return json({ error: "push not configured" }, 500);
-    webpush.setVapidDetails(cfg.vapid_subject || "mailto:info@omnisoft.gr", cfg.vapid_public, cfg.vapid_private);
-
-    const { data: subs } = await admin.from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", userIds);
-    let sent = 0;
-    const dead: string[] = [];
-    await Promise.all((subs || []).map(async (s: any) => {
-      try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 86400 });
-        sent++;
-      } catch (e: any) {
-        if (e?.statusCode === 404 || e?.statusCode === 410) dead.push(s.endpoint);
-      }
-    }));
-    if (dead.length) await admin.from("push_subscriptions").delete().in("endpoint", dead);
-    return json({ sent, devices: (subs || []).length });
+    return json(await sendTo(admin, [{ userIds, payload }]));
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

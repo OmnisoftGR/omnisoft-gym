@@ -395,9 +395,16 @@ function renderPending() {
 
 // ---------- Βοήθεια «?» για νέους χρήστες ----------
 const HELP = {
-  home: ['Σήμερα', `<p>Η αρχική σελίδα. Ό,τι χρειάζεστε για τη σημερινή μέρα:</p><ul>
-    <li><b>Παρουσίες:</b> σημειώνετε ποιος ήρθε, από το τμήμα ή από τη λίστα όλων.</li>
-    <li><b>Εκκρεμότητες:</b> αθλητές που χρειάζονται κάτι: νέο πρόγραμμα, ανανέωση συνδρομής, λείπουν καιρό ή δυσκολεύονται. Πατήστε το όνομα για να πάτε στη σελίδα του.</li></ul>`],
+  home: ['Σήμερα', `<p>Η αρχική σελίδα. Ό,τι χρειάζεστε για τη σημερινή μέρα. Με το ⚙ πάνω δεξιά κρύβετε ή εμφανίζετε κάρτες· όσες δεν έχουν τίποτα να δείξουν κρύβονται μόνες τους.</p><ul>
+    <li><b>Αριθμοί ημέρας:</b> πόσοι ήρθαν σήμερα, ενεργοί αθλητές και (για τον ιδιοκτήτη) εισπράξεις του μήνα και οφειλές. Πατήστε για λεπτομέρειες.</li>
+    <li><b>Γρήγορες ενέργειες:</b> νέο μέλος, πληρωμή, ανακοίνωση, QR εγγραφής.</li>
+    <li><b>Επόμενο τμήμα ανά δραστηριότητα:</b> το επόμενο τμήμα κάθε δραστηριότητας με όσους έκλεισαν θέση. Πράσινο = ήρθε, κόκκινο = δεν ήρθε. Λίγο πριν την ώρα εμφανίζεται κουμπί «Παρουσίες».</li>
+    <li><b>Αξιολογήσεις & πόνος:</b> όσοι δήλωσαν πόνο, κούραση ή πολύ δύσκολη προπόνηση τις τελευταίες 7 ημέρες.</li>
+    <li><b>Συνδρομές που λήγουν · Οφειλές:</b> με το € ανοίγει κατευθείαν το ταμείο του αθλητή.</li>
+    <li><b>Χάνονται:</b> όσοι λείπουν πάνω από τις ημέρες που ορίσατε στις Ρυθμίσεις. Με το 💬 τους στέλνετε μήνυμα.</li>
+    <li><b>Γενέθλια:</b> σήμερα και τις επόμενες 7 ημέρες, με έτοιμη ευχή. Χρειάζεται ημερομηνία γέννησης στην καρτέλα του μέλους.</li>
+    <li><b>Νέο πρόγραμμα:</b> όσοι τελείωσαν, δεν έχουν ή έχουν το ίδιο πρόγραμμα πολλές εβδομάδες.</li>
+    <li><b>Πληρότητα τμημάτων:</b> πόσο γεμάτη είναι κάθε δραστηριότητα τις επόμενες 7 ημέρες.</li></ul>`],
   athletes: ['Αθλητές · πώς διαβάζεται η σελίδα', `
     <p>Η αρχική σελίδα του προπονητή. Με μια ματιά βλέπετε ποιος προπονείται, ποιος λείπει και ποιος χρειάζεται τη βοήθειά σας.</p>
     <h4>Η κάρτα κάθε αθλητή</h4><ul>
@@ -670,71 +677,182 @@ function groupBy(arr, fn) { const m = new Map(); arr.forEach(x => { const k = fn
 // Προπονητής: Σήμερα (αρχική)
 // =====================================================================
 routes.home = async view => {
-  const g = st.cur.gym_id, owner = st.cur.is_owner, [f, t] = dayRange(todayISO());
-  const [rows, flags, subs, ses, att, pa] = await Promise.all([
-    q(sb.from('v_athlete_status').select('athlete_id, full_name, days_absent, active_programs, to_renew').eq('gym_id', g).order('full_name')),
-    q(sb.rpc('athlete_flags', { p_gym: g })),
-    q(sb.rpc('sub_status', { p_gym: g })),
-    q(sb.rpc('sessions_for', { p_gym: g, p_from: todayISO(), p_to: todayISO() })),
-    q(sb.from('attendance').select('member_id').eq('gym_id', g).gte('checked_in_at', f).lt('checked_in_at', t)),
-    q(sb.from('attendance').select('member_id, class_types(has_program)').eq('gym_id', g).gte('checked_in_at', new Date(Date.now() - 28 * 864e5).toISOString()).not('class_type_id', 'is', null))]);
-  const pains = await q(sb.from('workout_sessions').select('athlete_id, performed_on, pain_areas, ex_feedback, notes').eq('gym_id', g)
-    .gte('performed_on', addDays(todayISO(), -7)).contains('tags', ['pain']).order('performed_on', { ascending: false })).catch(() => []);
-  const painBy = new Map(); pains.forEach(x => { if (!painBy.has(x.athlete_id)) painBy.set(x.athlete_id, x); });
-  const F = Object.fromEntries(flags.map(x => [x.athlete_id, x])), SS = Object.fromEntries(subs.map(x => [x.member_id, x]));
-  // Χωρίς πρόγραμμα: μόνο όσοι ήρθαν σε δραστηριότητα με πρόγραμμα (π.χ. gym) τις τελευταίες 4 εβδομάδες
-  const needsProg = new Set(pa.filter(a => a.class_types?.has_program).map(a => a.member_id));
-  const live = ses.filter(x => !x.cancelled && (x.booked || x.kind === 'group'));
-  const came = new Set(att.map(a => a.member_id)).size;
-  const G0 = [
-    ['today', 'Τμήματα σήμερα', 'cal', live.filter(x => new Date(x.ends_at).getTime() > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map(x => [{ ses: x }, ''])],
-    ['pain', 'Ανέφεραν πόνο (7 ημέρες)', 'alert', rows.filter(r => painBy.has(r.athlete_id)).map(r => { const x = painBy.get(r.athlete_id);
-      return [r, [fmtDate(x.performed_on), x.pain_areas?.join(', '), x.notes].filter(Boolean).join(' · ')]; })],
-    ['prog', 'Νέο πρόγραμμα', 'clip', rows.filter(r => r.to_renew > 0 || (!r.active_programs && needsProg.has(r.athlete_id))).map(r => [r,
-      !r.active_programs && r.to_renew ? 'Τελείωσε το πρόγραμμα' : r.active_programs ? 'Ενεργά: ' + (r.programs || []).map(p => p.name).join(', ') : 'Δεν έχει πρόγραμμα'])],
-    ['sub', 'Συνδρομές', 'wallet', rows.filter(r => { const x = SS[r.athlete_id]; return x && (['expiring', 'expired'].includes(x.status) || (owner && x.has_debt)); })
-      .map(r => { const x = SS[r.athlete_id]; return [r, [x.status !== 'active' && SUB[x.status] ? SUB[x.status][1] : '', owner && x.has_debt ? 'Οφειλή' : ''].filter(Boolean).join(' · ')]; })],
-    ['away', 'Λείπουν πάνω από 10 ημέρες', 'clock', rows.filter(r => r.days_absent > 10).sort((a, b) => b.days_absent - a.days_absent).map(r => [r, 'Τελευταία φορά ' + relDays(r.days_absent)])],
-    ['hard', 'Δυσκολεύονται', 'alert', rows.filter(r => F[r.athlete_id]?.n_decrease > 0).map(r => [r, `${F[r.athlete_id].n_decrease} ${F[r.athlete_id].n_decrease === 1 ? 'άσκηση' : 'ασκήσεις'} με λιγότερες επαναλήψεις`])]
-  ];
-  const HOME_CARDS = [['att', 'Κουμπί «Παρουσίες»'], ...(owner ? [['came', 'Ήρθαν σήμερα']] : []), ...G0.map(x => [x[0], x[1]])];
+  const g = st.cur.gym_id, owner = st.cur.is_owner, cls = has('classes'), trn = has('training'), msg = has('messages');
   const hidden = new Set(st.user.user_metadata?.home_hidden || JSON.parse(store.get('home_hidden') || '[]'));
-  const G = G0.filter(x => x[3].length && !hidden.has(x[0]));
+  const on = k => !hidden.has(k);
+  const HOME_CARDS = [owner && ['setup', 'Οδηγός πρώτων βημάτων'], ['kpi', 'Αριθμοί ημέρας'], ['att', 'Κουμπί «Παρουσίες»'], ['quick', 'Γρήγορες ενέργειες'],
+    cls && ['next', 'Επόμενο τμήμα ανά δραστηριότητα'], cls && ['today', 'Τμήματα σήμερα'], ['pain', 'Αξιολογήσεις & πόνος'],
+    ['sub', 'Συνδρομές που λήγουν'], owner && ['debt', 'Οφειλές'], ['away', 'Αθλητές που χάνονται'], ['bday', 'Γενέθλια'],
+    trn && ['prog', 'Νέο πρόγραμμα'], trn && ['hard', 'Δυσκολεύονται'], cls && ['week', 'Πληρότητα τμημάτων (7 ημέρες)']].filter(Boolean);
+  const QA = [['newm', 'Μέλος', 'plus'], owner && ['pay', 'Πληρωμή', 'euro'], msg && ['ann', 'Ανακοίνωση', 'send'], ['qr', 'QR', 'qr']].filter(Boolean);
+  const nk = owner ? 4 : 3, sk = '<div class="skel-card"><i></i><i></i><i></i></div>';
+  view.innerHTML = `
+    <div class="head-row"><h1>Σήμερα ${help('home')}</h1><div class="row nowrap" style="gap:6px"><span class="muted small">${DAYS[new Date().getDay()]} ${fmtDate(todayISO())}</span>
+      <button class="icon-btn" id="homeCfg" title="Προσαρμογή αρχικής" aria-label="Προσαρμογή αρχικής">${icon('cog', 'sm')}</button></div></div>
+    <div id="hSetup"></div>
+    ${on('kpi') ? `<div class="kpis kpis4 kpi-btns home-kpi" id="hKpi">${'<div class="kpi skel"><b>&nbsp;</b><span>&nbsp;</span></div>'.repeat(nk)}</div>` : ''}
+    ${on('att') ? `<a class="btn block big-btn" href="#/checkin" style="margin-bottom:12px">${icon('checkSq', 'sm')}Παρουσίες</a>` : ''}
+    ${on('quick') ? `<div class="qa" style="grid-template-columns:repeat(${QA.length},1fr)">${QA.map(([k, l, i]) => `<button class="qa-b" data-qa="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</div>` : ''}
+    <div id="hNext"></div><div id="todo">${sk}${sk}</div><div id="hWeek"></div>`;
+  $('#homeCfg').onclick = () => sheet('Τι θα βλέπω στο Σήμερα', `<p class="small muted" style="margin-top:0">Ενεργοποιήστε ή κρύψτε κάρτες. Κάθε προπονητής έχει τη δική του επιλογή.
+      Οι κάρτες χωρίς τίποτα να δείξουν κρύβονται μόνες τους.</p>
+    ${HOME_CARDS.map(([k, l]) => `<label class="check" style="padding:10px 0;border-top:1px solid var(--line);margin:0"><input type="checkbox" data-hc="${k}" ${hidden.has(k) ? '' : 'checked'}>${esc(l)}</label>`).join('')}
+    ${owner ? `<p class="small muted">Τα όρια (πότε «χάνεται» ένας αθλητής, πότε ένα πρόγραμμα είναι παλιό) αλλάζουν στις <a href="#/settings" data-close>Ρυθμίσεις</a>.</p>` : ''}
+    <button class="btn block" id="hcSave" style="margin-top:12px">Αποθήκευση</button>`, (el, close) => {
+    $('#hcSave', el).onclick = async () => {
+      const hid = $$('[data-hc]', el).filter(c => !c.checked).map(c => c.dataset.hc);
+      close(); await saveHomeHidden(hid); route(); };
+  });
+  $$('[data-qa]', view).forEach(b => b.onclick = () => ({
+    newm: () => memberSheet(null, () => route()),
+    pay: () => pickMembers('Πληρωμή · επιλογή αθλητή', false, async ([id]) => { const D = await SUBS.load(); if (D.members.some(m => m.id === id)) SUBS.memberSheet(id, D); else toast('Το μέλος δεν είναι ενεργός αθλητής', true); }),
+    ann: () => announceSheet(),
+    qr: () => joinQrSheet() }[b.dataset.qa])());
+
+  const todo = $('#todo', view);
+  let H; try { H = await q(sb.rpc('coach_home', { p_gym: g })); } catch { todo.innerHTML = ''; return; }
+  if (!todo.isConnected) return;   // άλλαξε σελίδα στο μεταξύ
+  const S = H.settings, rows = H.rows, RM = Object.fromEntries(rows.map(r => [r.athlete_id, r]));
+  const SS = Object.fromEntries(H.subs.map(x => [x.member_id, x])), DB = Object.fromEntries((H.debts || []).map(x => [x.member_id, +x.amount]));
+  const needsProg = new Set(H.prog_att), OLD = Object.fromEntries(H.old_prog.map(x => [x.athlete_id, x.since]));
+  const weeksAgo = d => Math.floor((Date.now() - new Date(d + 'T12:00:00')) / (7 * 864e5));
+  const live = H.today.filter(x => new Date(x.ends_at).getTime() > Date.now());
+
+  // ---------- Οδηγός πρώτων βημάτων (ιδιοκτήτης) ----------
+  if (owner && H.setup && on('setup')) {
+    const U = H.setup, steps = [
+      ['info', U.info, 'Στοιχεία σχολής', 'Τηλέφωνο, διεύθυνση, λογότυπο. Φαίνονται στις εκτυπώσεις.', '#/settings'],
+      cls && ['activities', U.activities, 'Δραστηριότητες', 'π.χ. Kick box, Pilates, Gym, Personal', '#/classes/setup'],
+      cls && ['slots', U.slots, 'Ωράρια τμημάτων', 'Ημέρες, ώρες και θέσεις κάθε τμήματος', '#/classes/setup'],
+      ['plans', U.plans, 'Πακέτα συνδρομών', 'Ο τιμοκατάλογός σου, π.χ. «Μηνιαίο 50 €»', '#/plans'],
+      ['athletes', U.athletes > 0, 'Πρώτοι αθλητές', 'Πρόσθεσε μέλη με όνομα και email', 'newm'],
+      ['linked', U.linked > 0, 'Αθλητές στην εφαρμογή', 'Δείξε το QR: σκανάρουν και μπαίνουν μόνοι τους', 'qr'],
+      ['first_att', U.first_att, 'Πρώτη παρουσία', 'Σημείωσε ποιος ήρθε σήμερα', '#/checkin']].filter(Boolean);
+    const done = steps.filter(s => s[1]).length;
+    if (done < steps.length) {
+      $('#hSetup').innerHTML = `<div class="card setup-card"><div class="row between nowrap"><b>${icon('flame', 'sm')} Ξεκίνα σε ${steps.length} βήματα</b>
+          <span class="badge b-brand">${done}/${steps.length}</span></div>
+        <div class="meter" style="margin:10px 0 4px"><i style="width:${Math.round(100 * done / steps.length)}%"></i></div>
+        ${steps.map(([k, ok, t, d, go], i) => `<div class="setup-step ${ok ? 'ok' : ''}"><span class="ss-n">${ok ? icon('check', 'sm') : i + 1}</span>
+          <div class="grow" style="min-width:0"><b>${t}</b><div class="tiny muted">${d}</div></div>
+          ${ok ? '' : go.startsWith('#') ? `<a class="btn small" href="${go}">Πάμε</a>` : `<button class="btn small" data-qa2="${go}">Πάμε</button>`}</div>`).join('')}
+        <p class="tiny" style="margin:8px 0 0;text-align:right"><button class="link-btn" id="setupHide">Απόκρυψη οδηγού</button></p></div>`;
+      $$('[data-qa2]').forEach(b => b.onclick = () => b.dataset.qa2 === 'qr' ? joinQrSheet() : memberSheet(null, () => route()));
+      $('#setupHide').onclick = async () => { hidden.add('setup'); $('#hSetup').innerHTML = ''; await saveHomeHidden([...hidden]);
+        toast('Ο οδηγός κρύφτηκε. Τον ξαναβάζετε από το ⚙.'); };
+    }
+  }
+
+  // ---------- Αριθμοί ημέρας ----------
+  const nExp = rows.filter(r => ['expiring', 'expired'].includes(SS[r.athlete_id]?.status)).length;
+  const debtSum = Object.values(DB).reduce((a, v) => a + v, 0);
+  if (on('kpi')) $('#hKpi').innerHTML = [
+    ['#/checkin/all', H.came, 'ήρθαν σήμερα ›', 'accent'],
+    ['#/athletes', rows.length, 'ενεργοί αθλητές'],
+    owner ? ['#/subs/payments', money(H.income), 'εισπράξεις ' + MONTHS[new Date().getMonth()].toLowerCase()] : ['#/subs', nExp, 'συνδρομές λήγουν'],
+    owner && ['#/subs', money(debtSum), 'οφειλές', debtSum ? 'bad' : '']].filter(Boolean).map(([h, v, l, c]) =>
+    `<a class="kpi ${c === 'accent' ? 'accent' : ''}" href="${h}"><b ${c === 'bad' ? 'style="color:var(--bad)"' : ''}>${v}</b><span>${l}</span></a>`).join('');
+  if (!owner && on('kpi')) $('#hKpi a[href="#/subs"]')?.removeAttribute('href');
+
+  // ---------- Επόμενο τμήμα ανά δραστηριότητα ----------
+  if (cls && on('next') && H.next.length) {
+    const PST = { attended: 'ok', no_show: 'bad', booked: '' };
+    const when = t => { const d = athDay(t), diff = Math.round((new Date(d + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 864e5);
+      return diff === 0 ? '' : diff === 1 ? 'Αύριο' : DAYS[new Date(d + 'T12:00:00').getDay()].slice(0, 3); };
+    const soon = s => athDay(s.starts_at) === todayISO() && new Date(s.starts_at).getTime() - Date.now() < 60 * 6e4;
+    $('#hNext').innerHTML = `<div class="card" style="padding:4px 14px"><div class="row between nowrap" style="padding:10px 0">${icon('cal', 'sm')}<b class="grow">Επόμενο τμήμα ανά δραστηριότητα</b></div>
+      ${H.next.map(({ ses: s, people }, i) => `<div class="nx" style="border-top:1px solid var(--line)">
+        <button class="ses-row" data-nx="${i}"><span class="ses-time">${hhmm(s.starts_at)}${when(s.starts_at) ? `<small>${when(s.starts_at)}</small>` : ''}</span>
+          <span class="ses-dot" style="background:${esc(s.color)}"></span>
+          <span class="grow"><b>${esc(s.name)}</b><span class="small muted"> ${s.coach_name ? esc(s.coach_name) : ''}</span></span>
+          <span class="nowrap small">${s.kind === 'personal' ? '<span class="badge b-info">ραντεβού</span>' : `${fillBar(s)} ${s.booked}/${s.capacity}`}</span></button>
+        <div class="pchips">${people.map(p => `<a class="pchip ${PST[p.status] || ''}" href="#/athlete/${p.member_id}">${avatar(p.name, 'xs', p.member_id)}<span>${esc(p.name.split(/\s+/)[0])}</span></a>`).join('')
+          || '<span class="tiny muted">Καμία κράτηση ακόμα</span>'}
+          ${soon(s) ? `<a class="btn small" href="#/checkin/class" style="margin-left:auto">${icon('checkSq', 'sm')}Παρουσίες</a>` : ''}</div></div>`).join('')}</div>`;
+    $$('[data-nx]').forEach(b => b.onclick = () => sessionSheet(H.next[+b.dataset.nx].ses, () => route()));
+  }
+
+  // ---------- Λίστες εκκρεμοτήτων ----------
+  const G0 = [
+    cls && ['today', 'Τμήματα σήμερα', 'cal', live.map(x => [{ ses: x }, ''])],
+    ['pain', 'Αξιολογήσεις & πόνος (7 ημέρες)', 'alert', H.feedback.filter(x => RM[x.athlete_id]).map(x => [RM[x.athlete_id],
+      [fmtDate(x.performed_on), feedbackLine(x), x.notes].filter(Boolean).join(' · '), (x.tags || []).includes('pain')])],
+    ['sub', 'Συνδρομές που λήγουν', 'wallet', rows.filter(r => ['expiring', 'expired'].includes(SS[r.athlete_id]?.status))
+      .sort((a, b) => (SS[a.athlete_id].end_date || '').localeCompare(SS[b.athlete_id].end_date || ''))
+      .map(r => { const x = SS[r.athlete_id]; return [r, [SUB[x.status][1], subLine(x)].join(' · ')]; })],
+    owner && ['debt', 'Οφειλές', 'euro', Object.keys(DB).filter(id => RM[id]).sort((a, b) => DB[b] - DB[a]).map(id => [RM[id], 'Χρωστάει ' + money(DB[id])])],
+    ['away', `Χάνονται · λείπουν πάνω από ${S.away_days} ημέρες`, 'clock', rows.filter(r => r.days_absent > S.away_days).sort((a, b) => b.days_absent - a.days_absent)
+      .map(r => [r, 'Τελευταία φορά ' + relDays(r.days_absent)])],
+    ['bday', 'Γενέθλια', 'gift', H.birthdays.map(b => [{ athlete_id: b.member_id, full_name: b.name, bday: b },
+      `${b.in_days === 0 ? '🎉 Σήμερα' : b.in_days === 1 ? 'Αύριο' : DAYS[new Date(addDays(todayISO(), b.in_days) + 'T12:00:00').getDay()]} · ${b.age} ετών`])],
+    trn && ['prog', 'Νέο πρόγραμμα', 'clip', rows.filter(r => r.to_renew > 0 || (!r.active_programs && needsProg.has(r.athlete_id)) || OLD[r.athlete_id]).map(r => [r,
+      !r.active_programs && r.to_renew ? 'Τελείωσε το πρόγραμμα' : !r.active_programs ? 'Δεν έχει πρόγραμμα'
+        : OLD[r.athlete_id] && !r.to_renew ? `Ίδιο πρόγραμμα ${weeksAgo(OLD[r.athlete_id])} εβδομάδες (από ${fmtDate(OLD[r.athlete_id])})`
+        : 'Ενεργά: ' + (r.programs || []).map(p => p.name).join(', ')])],
+    trn && ['hard', 'Δυσκολεύονται', 'alert', null]   // έρχονται μετά (athlete_flags)
+  ].filter(Boolean);
   const open = new Set();
+  const right = (k, r, extra) => k === 'prog' ? `<button class="btn small" data-np="${r.athlete_id}">${icon('plus', 'sm')}Πρόγραμμα</button>`
+    : k === 'debt' || k === 'sub' && owner ? `<button class="btn secondary small" data-pay="${r.athlete_id}" title="Ταμείο">${icon('euro', 'sm')}</button>`
+    : (k === 'away' || k === 'bday') && msg ? `<button class="icon-btn" data-msg="${r.athlete_id}" title="Μήνυμα" aria-label="Μήνυμα">${icon('chat', 'sm')}</button>`
+    : `<a href="#/athlete/${r.athlete_id}" class="muted">${icon('right', 'sm')}</a>`;
   const draw = () => {
-    $('#todo').innerHTML = G.map(([k, l, i, xs]) => `<div class="card" style="padding:4px 14px">
+    if (!todo.isConnected) return;
+    const G = G0.filter(x => x[3] && x[3].length && on(x[0]));
+    todo.innerHTML = G.map(([k, l, i, xs]) => `<div class="card" style="padding:4px 14px">
       <div class="row between nowrap" style="padding:10px 0">${icon(i, 'sm')}<b class="grow">${l}</b><span class="badge b-muted">${xs.length}</span></div>
-      ${(open.has(k) ? xs : xs.slice(0, 4)).map(([r, why]) => r.ses ? `<button class="ses-row" data-ses="${r.ses.session_id}" style="border-top:1px solid var(--line)">
+      ${(open.has(k) ? xs : xs.slice(0, 4)).map(([r, why, warn]) => r.ses ? `<button class="ses-row" data-ses="${r.ses.session_id}" style="border-top:1px solid var(--line)">
           <span class="ses-time">${hhmm(r.ses.starts_at)}</span><span class="ses-dot" style="background:${esc(r.ses.color)}"></span>
           <span class="grow"><b>${esc(r.ses.name)}</b><span class="small muted"> ${r.ses.coach_name ? esc(r.ses.coach_name) : ''}</span></span>
           <span class="nowrap small">${r.ses.kind === 'personal' ? '<span class="badge b-info">κλεισμένο</span>' : `${fillBar(r.ses)} ${r.ses.booked}/${r.ses.capacity}`}</span></button>`
         : `<div class="row nowrap" style="padding:8px 0;border-top:1px solid var(--line)">
         <a class="row nowrap grow" href="#/athlete/${r.athlete_id}" style="text-decoration:none;color:inherit;min-width:0">
-        ${avatar(r.full_name, '', r.athlete_id)}<div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(r.full_name)}</b><div class="tiny muted">${esc(why)}</div></div></a>
-        ${k === 'prog' ? `<button class="btn small" data-np="${r.athlete_id}">${icon('plus', 'sm')}Πρόγραμμα</button>` : `<a href="#/athlete/${r.athlete_id}" class="muted">${icon('right', 'sm')}</a>`}</div>`).join('')}
+        ${avatar(r.full_name, '', r.athlete_id)}<div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(r.full_name)}</b><div class="tiny ${warn ? '' : 'muted'}" ${warn ? 'style="color:var(--bad)"' : ''}>${esc(why)}</div></div></a>
+        ${right(k, r)}</div>`).join('')}
       ${xs.length > 4 && !open.has(k) ? `<button class="btn ghost small block" data-more="${k}" style="margin:4px 0 8px">Όλοι (${xs.length})</button>` : ''}</div>`).join('')
-      || `<div class="card empty">${icon('check')}<p>Όλα εντάξει, τίποτα εκκρεμές.</p></div>`;
-    $$('[data-more]').forEach(b => b.onclick = () => { open.add(b.dataset.more); draw(); });
-    $$('[data-np]').forEach(b => b.onclick = () => createProgramFor(b.dataset.np));
-    $$('[data-ses]').forEach(b => b.onclick = () => sessionSheet(live.find(x => x.session_id === b.dataset.ses), () => route()));
+      || (on('next') && H.next.length ? '' : `<div class="card empty">${icon('check')}<p>Όλα εντάξει, τίποτα εκκρεμές.</p></div>`);
+    $$('[data-more]', todo).forEach(b => b.onclick = () => { open.add(b.dataset.more); draw(); });
+    $$('[data-np]', todo).forEach(b => b.onclick = () => createProgramFor(b.dataset.np));
+    $$('[data-ses]', todo).forEach(b => b.onclick = () => sessionSheet(live.find(x => x.session_id === b.dataset.ses), () => route()));
+    $$('[data-pay]', todo).forEach(b => b.onclick = async () => { const D = await SUBS.load(); SUBS.memberSheet(b.dataset.pay, D); });
+    $$('[data-msg]', todo).forEach(b => b.onclick = () => { const id = b.dataset.msg, bd = H.birthdays.find(x => x.member_id === id && x.in_days === 0);
+      const first = (RM[id]?.full_name || bd?.name || '').split(/\s+/)[0];
+      quickMsg(id, RM[id]?.full_name || bd?.name || '', bd ? `Χρόνια πολλά ${first}! 🎉 Να είσαι πάντα υγιής και δυνατός/ή. Σε περιμένουμε!`
+        : `Γεια σου ${first}! Σε χάσαμε τελευταία, όλα καλά; Σε περιμένουμε στη σχολή 💪`); });
   };
-  view.innerHTML = `
-    <div class="head-row"><h1>Σήμερα ${help('home')}</h1><div class="row nowrap" style="gap:6px"><span class="muted small">${DAYS[new Date().getDay()]} ${fmtDate(todayISO())}</span>
-      <button class="icon-btn" id="homeCfg" title="Προσαρμογή αρχικής" aria-label="Προσαρμογή αρχικής">${icon('cog', 'sm')}</button></div></div>
-    ${hidden.has('att') ? '' : `<a class="btn block big-btn" href="#/checkin" style="margin-bottom:12px">${icon('checkSq', 'sm')}Παρουσίες</a>`}
-    ${owner && !hidden.has('came') ? `<a class="card row between nowrap came-row" href="#/checkin/all"><span><b>${came}</b> ήρθαν σήμερα</span>${icon('right', 'sm')}</a>` : ''}
-    <div id="todo"></div>`;
-  $('#homeCfg').onclick = () => sheet('Τι θα βλέπω στο Σήμερα', `<p class="small muted" style="margin-top:0">Ενεργοποιήστε ή κρύψτε κάρτες. Κάθε προπονητής έχει τη δική του επιλογή.</p>
-    ${HOME_CARDS.map(([k, l]) => `<label class="check" style="padding:10px 0;border-top:1px solid var(--line);margin:0"><input type="checkbox" data-hc="${k}" ${hidden.has(k) ? '' : 'checked'}>${esc(l)}</label>`).join('')}
-    <button class="btn block" id="hcSave" style="margin-top:12px">Αποθήκευση</button>`, (el, close) => {
-    $('#hcSave', el).onclick = async () => {
-      const hid = $$('[data-hc]', el).filter(c => !c.checked).map(c => c.dataset.hc);
-      store.set('home_hidden', JSON.stringify(hid)); close();
-      try { const r = await sb.auth.updateUser({ data: { home_hidden: hid } }); if (r.data?.user) st.user = r.data.user; } catch {}
-      route(); };
-  });
   draw();
+
+  // ---------- Πληρότητα τμημάτων 7 ημερών ----------
+  if (cls && on('week') && H.week.length) {
+    $('#hWeek').innerHTML = `<div class="card"><div class="row between nowrap" style="margin-bottom:6px">${icon('trend', 'sm')}<b class="grow">Πληρότητα τμημάτων · 7 ημέρες</b></div>
+      ${H.week.map(w => { const pct = w.capacity ? Math.round(100 * w.booked / w.capacity) : 0;
+        return `<div class="wk-row"><span class="ses-dot" style="background:${esc(w.color)}"></span><b class="grow ellipsis">${esc(w.name)}</b>
+          <div class="meter" style="width:90px"><i style="width:${Math.min(100, pct)}%;background:${pct >= 90 ? 'var(--bad)' : pct >= 60 ? 'var(--warn)' : 'var(--ok)'}"></i></div><b class="small" style="width:40px;text-align:right">${pct}%</b></div>
+          <div class="tiny muted" style="margin:0 0 8px 18px">${w.n} τμήματα · ${w.booked}/${w.capacity} θέσεις${w.full_n ? ` · <b style="color:var(--bad)">${w.full_n} γεμάτα</b>` : ''}${w.empty_n ? ` · ${w.empty_n} χωρίς κράτηση` : ''}</div>`; }).join('')}
+      <p class="tiny muted" style="margin:4px 0 0">Γεμάτα τμήματα: ίσως αξίζει δεύτερη ώρα. Άδεια: ίσως αλλαγή ώρας ή ανακοίνωση.</p></div>`;
+  }
+
+  // ---------- Δυσκολεύονται: το πιο αργό, έρχεται τελευταίο ----------
+  if (trn && on('hard')) sb.rpc('athlete_flags', { p_gym: g }).then(({ data }) => {
+    const F = Object.fromEntries((data || []).map(x => [x.athlete_id, x]));
+    G0.find(x => x[0] === 'hard')[3] = rows.filter(r => F[r.athlete_id]?.n_decrease > 0)
+      .map(r => [r, `${F[r.athlete_id].n_decrease} ${F[r.athlete_id].n_decrease === 1 ? 'άσκηση' : 'ασκήσεις'} με λιγότερες επαναλήψεις`]);
+    draw();
+  });
 };
+async function saveHomeHidden(hid) {
+  store.set('home_hidden', JSON.stringify(hid));
+  try { const r = await sb.auth.updateUser({ data: { home_hidden: hid } }); if (r.data?.user) st.user = r.data.user; } catch {}
+}
+// Γρήγορο μήνυμα σε αθλητή (γενέθλια, «σε χάσαμε»), στη συνομιλία του με τη σχολή
+function quickMsg(memberId, name, text) {
+  sheet('Μήνυμα σε ' + name, `<textarea id="qmT" rows="4" style="width:100%">${esc(text)}</textarea>
+    <button class="btn block" id="qmS" style="margin-top:10px">${icon('send', 'sm')}Αποστολή</button>`, (el, close) => {
+    $('#qmS', el).onclick = async () => { const body = $('#qmT', el).value.trim(); if (!body) return;
+      try { const r = await q(sb.rpc('send_thread_message', { p_gym: st.cur.gym_id, p_body: body, p_member: memberId }));
+        pushNotify({ message_id: r.message_id }); close(); toast('Στάλθηκε'); } catch {} };
+  });
+}
 
 // Βιβλιοθήκη: ασκήσεις + πρότυπα προγράμματα
 routes.library = async (view, sub) => {
@@ -750,22 +868,13 @@ routes.library = async (view, sub) => {
 // =====================================================================
 routes.athletes = async view => {
   const g = st.cur.gym_id;
-  const [rows, flags, subs] = await Promise.all([
-    q(sb.from('v_athlete_status').select('*').eq('gym_id', g).order('full_name')),
-    q(sb.rpc('athlete_flags', { p_gym: g })),
-    q(sb.rpc('sub_status', { p_gym: g }))
-  ]);
-  const F = Object.fromEntries(flags.map(f => [f.athlete_id, f])), SS = Object.fromEntries(subs.map(x => [x.member_id, x]));
-  rows.forEach(r => {
-    const f = F[r.athlete_id] || {};
-    r.attention = (r.days_absent == null || r.days_absent > 10) || f.n_stall > 0 || f.n_decrease > 0;
-    r.f = f; r.pct = r.program_total ? Math.min(100, Math.round(100 * r.program_done / r.program_total)) : 0;
-  });
+  // 1) Γρήγορα: μόνο τα μέλη → η λίστα εμφανίζεται αμέσως
+  const mems = await q(sb.from('gym_members').select('*').eq('gym_id', g).order('full_name'));
+  if (!view.isConnected) return;   // άλλαξε σελίδα στο μεταξύ
+  const rows = mems.filter(m => m.status === 'active' && m.is_athlete).map(m => ({ athlete_id: m.id, full_name: m.full_name, f: {}, loading: true }));
+  const RM = Object.fromEntries(rows.map(r => [r.athlete_id, r]));
+  let F = {}, SS = {}, AC = {};
   const isDone = r => !r.active_programs && r.to_renew > 0;
-  const since = new Date(Date.now() - 28 * 864e5).toISOString();
-  const [mems, att] = await Promise.all([q(sb.from('gym_members').select('*').eq('gym_id', g).order('full_name')),
-    q(sb.from('attendance').select('member_id, class_types(name)').eq('gym_id', g).gte('checked_in_at', since).not('class_type_id', 'is', null))]);
-  const AC = {}; att.forEach(a => { const n = a.class_types?.name; if (!n) return; (AC[a.member_id] ||= {})[n] = (AC[a.member_id][n] || 0) + 1; });
   const acLine = id => Object.entries(AC[id] || {}).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
   const MM = Object.fromEntries(mems.map(m => [m.id, m])), inactive = mems.filter(m => m.status !== 'active'),
     staff = mems.filter(m => m.status === 'active' && (m.is_coach || m.is_owner));
@@ -784,22 +893,26 @@ routes.athletes = async view => {
       <button class="chip" data-f="off">Ανενεργοί <span class="badge b-muted">${inactive.length}</span></button>
     </div>
     <div class="grid cols-2" id="list"></div>`;
+  const listEl = $('#list', view), alive = () => listEl.isConnected;
   const draw = () => {
+    if (!alive()) return;
     if (filter === 'off' || filter === 'staff') {
-      $('#list').innerHTML = (filter === 'staff' ? staff : inactive).filter(m => m.full_name.toLowerCase().includes(search)).map(m =>
+      listEl.innerHTML = (filter === 'staff' ? staff : inactive).filter(m => m.full_name.toLowerCase().includes(search)).map(m =>
         `<div class="card tap" data-off="${m.id}"><div class="list-item">${avatar(m.full_name, '', m.id)}<div class="grow"><b class="ellipsis">${esc(m.full_name)}</b>
           <div class="tiny muted">${m.is_owner ? 'Ιδιοκτήτης · ' : m.is_coach ? 'Προπονητής · ' : ''}${esc(m.email || m.phone || '')}</div></div>${icon('right', 'sm')}</div></div>`).join('') || '<div class="card empty">Κανένα μέλος</div>';
       $$('[data-off]').forEach(c => c.onclick = () => memberSheet(MM[c.dataset.off], () => route()));
       return;
     }
     const list = rows.filter(r => (filter === 'all' || (filter === 'nolog' && noLog(r))) && r.full_name.toLowerCase().includes(search));
-    $('#list').classList.toggle('compact-list', compact);
+    listEl.classList.toggle('compact-list', compact);
     if (compact) {   // Μόνο ονόματα: χωράνε πολλοί αθλητές στην οθόνη
-      $('#list').innerHTML = list.length ? `<div class="card" style="padding:2px 12px">${list.map((r, i) => `<a class="row nowrap crow" href="#/athlete/${r.athlete_id}" style="${i ? 'border-top:1px solid var(--line)' : ''}">
+      listEl.innerHTML = list.length ? `<div class="card" style="padding:2px 12px">${list.map((r, i) => `<a class="row nowrap crow" href="#/athlete/${r.athlete_id}" style="${i ? 'border-top:1px solid var(--line)' : ''}">
         ${avatar(r.full_name, 'xs', r.athlete_id)}<span class="grow ellipsis">${esc(r.full_name)}</span>${icon('right', 'sm')}</a>`).join('')}</div>` : '<div class="card empty">Κανένας αθλητής</div>';
       return;
     }
-    $('#list').innerHTML = list.map(r => {
+    listEl.innerHTML = list.map(r => {
+      if (r.loading) return `<a class="card tap" href="#/athlete/${r.athlete_id}" style="text-decoration:none;color:inherit">
+        <div class="list-item">${avatar(r.full_name, '', r.athlete_id)}<div class="grow"><b class="ellipsis">${esc(r.full_name)}</b><span class="stat-skel"></span></div></div></a>`;
       const d = r.days_absent, cls = d == null ? 'b-muted' : d > 21 ? 'b-bad' : d > 10 ? 'b-warn' : d === 0 ? 'b-ok' : 'b-muted';
       const tags = [];
       if (r.f.n_stall) tags.push(`<span class="badge b-warn">${icon('alert', 'sm')}Στασιμότητα</span>`);
@@ -820,7 +933,25 @@ routes.athletes = async view => {
   $$('#vt button').forEach(b => b.onclick = () => { compact = b.dataset.v === 'list'; store.set('mem_view', b.dataset.v);
     $$('#vt button').forEach(x => x.classList.toggle('active', x === b)); draw(); });
   $('#addA').onclick = () => memberSheet(null, async () => route());
-  $('#bulk').onclick = () => bulkPrograms(rows);
+  $('#bulk').onclick = () => rows.some(r => r.loading) ? toast('Μια στιγμή, φορτώνουν τα στοιχεία…') : bulkPrograms(rows);
+  draw();
+  // 2) Στατιστικά σταδιακά: κατάσταση/προγράμματα και παρουσίες, μετά οι ετικέτες προόδου (το πιο αργό)
+  const since = new Date(Date.now() - 28 * 864e5).toISOString();
+  const [stat, subs, att] = await Promise.all([
+    q(sb.from('v_athlete_status').select('*').eq('gym_id', g)),
+    q(sb.rpc('sub_status', { p_gym: g })),
+    q(sb.from('attendance').select('member_id, class_types(name)').eq('gym_id', g).gte('checked_in_at', since).not('class_type_id', 'is', null))]);
+  if (!alive()) return;
+  SS = Object.fromEntries(subs.map(x => [x.member_id, x]));
+  att.forEach(a => { const n = a.class_types?.name; if (!n) return; (AC[a.member_id] ||= {})[n] = (AC[a.member_id][n] || 0) + 1; });
+  stat.forEach(x => { const r = RM[x.athlete_id]; if (!r) return; Object.assign(r, x, { loading: false });
+    r.pct = r.program_total ? Math.min(100, Math.round(100 * r.program_done / r.program_total)) : 0; });
+  rows.forEach(r => { r.loading = false; r.attention = r.days_absent == null || r.days_absent > 10; });
+  draw();
+  const flags = await q(sb.rpc('athlete_flags', { p_gym: g })).catch(() => []);
+  if (!alive()) return;
+  F = Object.fromEntries(flags.map(f => [f.athlete_id, f]));
+  rows.forEach(r => { r.f = F[r.athlete_id] || {}; r.attention = r.attention || r.f.n_stall > 0 || r.f.n_decrease > 0; });
   draw();
 };
 
@@ -1380,6 +1511,7 @@ async function memberSheet(m, after) {
     <div class="field"><label>Email (για τη σύνδεση)</label><input name="email" type="email" ${isNew ? 'required' : ''} value="${esc(m.email || '')}" ${isNew || !m.email ? '' : 'readonly'} placeholder="${isNew ? '' : 'Επισκέπτης χωρίς email: συμπληρώστε για να φτιάξει λογαριασμό'}"></div>
     <div class="form-grid"><div class="field"><label>Τηλέφωνο</label><input name="phone" type="tel" value="${esc(m.phone || '')}"></div>
       <div class="field"><label>Στόχος</label><input name="goal" value="${esc(m.goal || '')}"></div>
+      <div class="field"><label>Ημερομηνία γέννησης</label>${dateField('mfBd', m.birth_date || '')}</div>
       <div class="field"><label>Προπονητής</label><select name="coach_id"><option value="">—</option>${coaches.map(c =>
         `<option value="${c.id}" ${c.id === m.coach_id ? 'selected' : ''}>${esc(c.full_name)}</option>`).join('')}</select></div></div>
     <div class="field"><label>Σημειώσεις για τον προπονητή</label><textarea name="notes" rows="2" placeholder="π.χ. 3 χρόνια boxing · αποφεύγει άλματα λόγω γονάτου · μόνο απογευματινά τμήματα">${esc(m.notes || '')}</textarea></div>
@@ -1389,10 +1521,14 @@ async function memberSheet(m, after) {
     ${isNew ? '<p class="small muted">Το μέλος φτιάχνει λογαριασμό με το ίδιο email και συνδέεται αυτόματα.</p>' :
       `<div class="row between" style="margin-bottom:12px">${m.user_id ? '<span class="badge b-ok">Έχει λογαριασμό</span>' : '<span class="badge b-muted">Δεν έχει φτιάξει λογαριασμό ακόμα</span>'}</div>`}
     <button class="btn block">${isNew ? 'Προσθήκη' : 'Αποθήκευση'}</button></form>`, (el, close) => {
+    bindDate('mfBd');
     $('#mf', el).onsubmit = async e => {
       e.preventDefault(); const f = e.target;
       const row = { full_name: f.full_name.value.trim(), phone: f.phone.value || null, goal: f.goal.value || null,
         coach_id: f.coach_id.value || null, is_athlete: f.is_athlete.checked, notes: f.notes.value.trim() || null };
+      const bd = $('#mfBd', el).value || null;
+      if (bd && (bd > todayISO() || bd < '1920-01-01')) { toast('Ελέγξτε την ημερομηνία γέννησης', true); return; }
+      row.birth_date = bd; if (bd) row.birth_year = +bd.slice(0, 4);
       if (owner) row.is_coach = f.is_coach.checked;
       try {
         if (!isNew && !m.email && f.email.value.trim()) row.email = f.email.value.trim().toLowerCase();
@@ -1493,6 +1629,10 @@ routes.settings = async view => {
           <option value="warn" ${g.expired_policy !== 'block' ? 'selected' : ''}>Μόνο σήμανση</option>
           <option value="block" ${g.expired_policy === 'block' ? 'selected' : ''}>Ο αθλητής δεν καταγράφει προπόνηση</option></select></div>
         <div class="field"><label>Ειδοποίηση «λήγει» πριν από (ημέρες)</label><input name="expiring_days" type="number" min="1" value="${g.expiring_days ?? 7}"></div></div>
+      <p class="tiny muted" style="margin:0 0 10px">Ο αθλητής παίρνει και ειδοποίηση στο κινητό 3 ημέρες πριν λήξει η συνδρομή (ή όταν του μένει 1 επίσκεψη), αν έχει ενεργοποιήσει τις ειδοποιήσεις.</p>
+      <h3 style="margin-top:8px">Αρχική «Σήμερα»</h3><div class="form-grid" style="margin-top:8px">
+        <div class="field"><label>«Χάνεται» όταν λείπει πάνω από (ημέρες)</label><input name="away_days" type="number" min="3" max="90" value="${g.away_days ?? 10}"></div>
+        <div class="field"><label>Νέο πρόγραμμα μετά από (εβδομάδες)</label><input name="program_weeks" type="number" min="1" max="26" value="${g.program_weeks ?? 4}"></div></div>
       <h3 style="margin-top:8px">Κρατήσεις τμημάτων</h3><div class="form-grid" style="margin-top:8px">
         <div class="field"><label>Ακύρωση από τον αθλητή έως (ώρες πριν)</label><input name="cancel_hours" type="number" min="0" value="${g.cancel_hours ?? 2}"></div>
         <div class="field"><label>Δωρεάν εκπρόθεσμες ακυρώσεις τον μήνα</label><input name="free_late_cancels" type="number" min="0" max="31" value="${g.free_late_cancels ?? 0}"></div>
@@ -1512,6 +1652,7 @@ routes.settings = async view => {
   $('#gf').onsubmit = async e => { e.preventDefault(); const f = e.target, upd = {};
     ['name', 'city', 'phone', 'logo_url', 'address', 'email', 'website'].forEach(k => upd[k] = f[k].value.trim() || null);
     upd.expired_policy = f.expired_policy.value; upd.expiring_days = num(f.expiring_days.value) || 7;
+    upd.away_days = Math.min(90, Math.max(3, num(f.away_days.value) || 10)); upd.program_weeks = Math.min(26, Math.max(1, num(f.program_weeks.value) || 4));
     upd.cancel_hours = num(f.cancel_hours.value) ?? 2; upd.free_late_cancels = num(f.free_late_cancels.value) ?? 0; upd.book_ahead_days = num(f.book_ahead_days.value) || 14; upd.booking_requires_sub = f.booking_requires_sub.checked;
     await q(sb.from('gyms').update(upd).eq('id', g.id)); toast('Αποθηκεύτηκε'); await loadMe(); shell(); route(); };
 };
@@ -1959,10 +2100,11 @@ routes.me = async view => {
 routes.profile = async view => {
   const id = st.cur.member_id;
   const [me, bw] = await Promise.all([
-    q(sb.from('gym_members').select('full_name, email, phone, birth_year, height_cm, goal, athlete_notes').eq('id', id).single()),
+    q(sb.from('gym_members').select('full_name, email, phone, birth_year, birth_date, height_cm, goal, athlete_notes').eq('id', id).single()),
     q(sb.from('body_weights').select('id, measured_on, weight_kg').eq('member_id', id).order('measured_on', { ascending: false }).limit(60))]);
   const last = bw[0], bmi = last && me.height_cm ? last.weight_kg / ((me.height_cm / 100) ** 2) : null;
-  const age = me.birth_year ? new Date().getFullYear() - me.birth_year : null;
+  const age = me.birth_date ? Math.floor((new Date(todayISO()) - new Date(me.birth_date)) / (365.2425 * 864e5))
+    : me.birth_year ? new Date().getFullYear() - me.birth_year : null;
   const line = (l, v) => `<div class="row between nowrap" style="padding:9px 0;border-top:1px solid var(--line)"><span class="muted small">${l}</span><span>${v ?? '<span class="muted">–</span>'}</span></div>`;
   view.innerHTML = `
     <div class="card list-item"><button class="avatar-btn" id="myPhoto" aria-label="Φωτογραφία">${avatar(me.full_name, 'lg', id)}<span class="cam">${icon('camera', 'sm')}</span></button><div class="grow" style="min-width:0"><h1 style="margin:0">${esc(me.full_name)}</h1>
@@ -2005,20 +2147,20 @@ routes.profile = async view => {
   $('#editMe').onclick = () => sheet('Τα στοιχεία μου', `<form id="meF">
       <div class="field"><label>Ονοματεπώνυμο</label><input name="n" value="${esc(me.full_name)}" required></div>
       <div class="field"><label>Τηλέφωνο</label><input name="p" type="tel" value="${esc(me.phone || '')}"></div>
-      <div class="row"><div class="field grow"><label>Έτος γέννησης</label><input name="y" inputmode="numeric" value="${me.birth_year || ''}" placeholder="πατήστε"></div>
+      <div class="row"><div class="field grow"><label>Ημερομηνία γέννησης</label>${dateField('meBd', me.birth_date || '')}</div>
         <div class="field grow"><label>Ύψος (εκ.)</label><input name="h" inputmode="numeric" value="${me.height_cm || ''}" placeholder="πατήστε"></div></div>
       <div class="field"><label>Στόχος</label><input name="g" value="${esc(me.goal || '')}" placeholder="π.χ. δύναμη, απώλεια βάρους"></div>
       <div class="field"><label>Σχόλια για τον προπονητή</label><textarea name="c" rows="3" placeholder="π.χ. τραυματισμοί, ώρες που μπορώ">${esc(me.athlete_notes || '')}</textarea></div>
       <button class="btn block" style="margin-top:14px">Αποθήκευση</button></form>`, (el, close) => {
     const f = $('#meF', el), yr = new Date().getFullYear();
-    wheelInput(f.y, yr - 90, yr - 8, 1, 1990);
+    bindDate('meBd');
     wheelInput(f.h, 120, 220, 1, 170);
     f.onsubmit = async e => { e.preventDefault();
-      const y = num(f.y.value), h = num(f.h.value);
-      if (y != null && (y < yr - 100 || y > yr - 5)) { toast('Ελέγξτε το έτος γέννησης', true); return; }
+      const bd = $('#meBd', el).value || null, y = bd ? +bd.slice(0, 4) : (me.birth_year || null), h = num(f.h.value);
+      if (bd && (y < yr - 100 || y > yr - 5)) { toast('Ελέγξτε την ημερομηνία γέννησης', true); return; }
       if (h != null && (h < 80 || h > 250)) { toast('Ελέγξτε το ύψος', true); return; }
       try { await q(sb.rpc('update_my_profile', { p_member: id, p_full_name: f.n.value, p_phone: f.p.value, p_birth_year: y,
-          p_height_cm: h, p_goal: f.g.value, p_athlete_notes: f.c.value }));
+          p_height_cm: h, p_goal: f.g.value, p_athlete_notes: f.c.value, p_birth_date: bd }));
         close(); toast('Αποθηκεύτηκε'); await loadMe(); shell(); route(); } catch {} }; });
 };
 
