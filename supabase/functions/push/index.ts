@@ -31,6 +31,7 @@ async function sendTo(admin: any, items: { userIds: string[]; payload: Record<st
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(it.payload), { TTL: 86400 });
         sent++;
       } catch (e: any) {
+        console.log("push send failed", e?.statusCode, String(e?.body || e).slice(0, 200));
         if (e?.statusCode === 404 || e?.statusCode === 410) dead.push(s.endpoint);
       }
     }));
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
 
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: ud, error: ue } = await admin.auth.getUser(token);
-    if (ue || !ud?.user) return json({ error: "unauthorized" }, 401);
+    if (ue || !ud?.user) { console.log("push 401", ue?.message); return json({ error: "unauthorized" }, 401); }
     const caller = ud.user.id;
     const body = await req.json().catch(() => ({}));
 
@@ -77,11 +78,21 @@ Deno.serve(async (req) => {
     let payload: Record<string, unknown> = {};
 
     if (body.message_id) {
-      const { data: m } = await admin.from("gym_messages").select("id, gym_id, thread_id, sender_user, sender_name, title, body, from_staff, gyms(name)").eq("id", body.message_id).single();
-      if (!m || m.sender_user !== caller) return json({ error: "forbidden" }, 403);
-      const { data: rec } = await admin.from("msg_inbox").select("gym_members!inner(user_id)").eq("message_id", m.id);
-      userIds = (rec || []).map((r: any) => r.gym_members?.user_id).filter(Boolean);
-      const gym = (m as any).gyms?.name || "Γυμναστήριο";
+      const { data: m, error: me } = await admin.from("gym_messages").select("id, gym_id, thread_id, sender_user, sender_member, sender_name, title, body, from_staff").eq("id", body.message_id).maybeSingle();
+      if (!m) { console.log("push 403: message not found", body.message_id, me?.message); return json({ error: "forbidden" }, 403); }
+      // Αποστολέας: ο χρήστης του μηνύματος ή ο χρήστης του μέλους που το έστειλε
+      let ok = m.sender_user === caller;
+      if (!ok && m.sender_member) {
+        const { data: sm } = await admin.from("gym_members").select("user_id").eq("id", m.sender_member).maybeSingle();
+        ok = sm?.user_id === caller;
+      }
+      if (!ok) { console.log("push 403: caller is not sender", m.id); return json({ error: "forbidden" }, 403); }
+      const { data: inbox } = await admin.from("msg_inbox").select("member_id").eq("message_id", m.id);
+      const mids = (inbox || []).map((r: any) => r.member_id);
+      const { data: mem } = mids.length ? await admin.from("gym_members").select("user_id").in("id", mids) : { data: [] };
+      userIds = (mem || []).map((r: any) => r.user_id).filter(Boolean);
+      const { data: gg } = await admin.from("gyms").select("name").eq("id", m.gym_id).maybeSingle();
+      const gym = gg?.name || "Γυμναστήριο";
       payload = m.thread_id
         ? { title: m.from_staff ? gym : (m.sender_name || "Νέο μήνυμα"), body: cut(m.body, 180), url: APP + "#/messages/thread-" + m.thread_id, tag: "t-" + m.thread_id }
         : { title: m.title ? `${gym}: ${m.title}` : gym, body: cut(m.body, 180), url: APP + "#/messages/ann", tag: "a-" + m.id };
@@ -101,9 +112,12 @@ Deno.serve(async (req) => {
     } else return json({ error: "bad request" }, 400);
 
     userIds = [...new Set(userIds)].filter((u) => u !== caller);
-    if (!userIds.length) return json({ sent: 0 });
-    return json(await sendTo(admin, [{ userIds, payload }]));
+    if (!userIds.length) return json({ sent: 0, reason: "no_recipient_users" });
+    const r = await sendTo(admin, [{ userIds, payload }]);
+    console.log("push", JSON.stringify({ recipients: userIds.length, ...r }));
+    return json(r);
   } catch (e) {
+    console.log("push 500", String(e));
     return json({ error: String(e) }, 500);
   }
 });
