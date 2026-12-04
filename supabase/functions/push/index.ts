@@ -1,7 +1,7 @@
 // Omnisoft Gym — Edge Function «push»: στέλνει Web Push ειδοποιήσεις μετά από νέο μήνυμα.
 // Κλήση από την εφαρμογή (με το JWT του χρήστη): { message_id } για μηνύματα γυμναστηρίου ή { support_message_id } για υποστήριξη.
 // Ελέγχει ότι ο καλών είναι ο αποστολέας, βρίσκει τους παραλήπτες και τις συσκευές τους και στέλνει.
-// Όσοι δεν έχουν συσκευή με ειδοποιήσεις παίρνουν email για τις προσωπικές συνομιλίες.
+// Όσοι δεν έχουν συσκευή με ειδοποιήσεις παίρνουν email: συνομιλίες αμέσως, ανακοινώσεις σταδιακά από ουρά (pg_cron, { cron: "emails" }).
 // Κλήση από το pg_cron: { cron: "expiring" } με κεφαλίδα x-cron-key → υπενθύμιση λήξης συνδρομής στους αθλητές.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -43,28 +43,56 @@ async function sendTo(admin: any, items: { userIds: string[]; payload: Record<st
 
 // Email μέσω Supabase Auth: το πρότυπο «Magic Link» δείχνει το μήνυμα όσο υπάρχουν τα notify_* στα στοιχεία του χρήστη.
 // Το κουμπί του email συνδέει τον χρήστη και ανοίγει τα μηνύματα (?open=messages).
-async function emailFallback(admin: any, userIds: string[], c: { thread: string; gym: string; from: string; body: string }) {
+const anonClient = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+async function notifyEmail(admin: any, anon: any, uid: string, gym: string, from: string, body: string): Promise<string | null> {
+  const { data: u } = await admin.auth.admin.getUserById(uid);
+  if (!u?.user?.email) return "no_email";
+  const md = u.user.user_metadata || {};
+  await admin.auth.admin.updateUserById(uid, { user_metadata: { ...md, notify_gym: gym, notify_from: from, notify_body: body } });
+  const { error } = await anon.auth.signInWithOtp({ email: u.user.email, options: { shouldCreateUser: false, emailRedirectTo: APP + "?open=messages" } });
+  await admin.auth.admin.updateUserById(uid, { user_metadata: { ...md, notify_gym: null, notify_from: null, notify_body: null } });
+  return error ? error.message : null;
+}
+// Όσοι από τους παραλήπτες δεν έχουν καμία συσκευή με ειδοποιήσεις
+async function withoutPush(admin: any, userIds: string[]) {
   const { data: subs } = await admin.from("push_subscriptions").select("user_id").in("user_id", userIds);
-  const withPush = new Set((subs || []).map((s: any) => s.user_id));
-  const targets = userIds.filter((u) => !withPush.has(u));
+  const has = new Set((subs || []).map((s: any) => s.user_id));
+  return userIds.filter((u) => !has.has(u));
+}
+// Συνομιλία: email αμέσως, το πολύ 1 ανά συνομιλία ανά 2 ώρες
+async function emailFallback(admin: any, userIds: string[], c: { thread: string; gym: string; from: string; body: string }) {
+  const targets = await withoutPush(admin, userIds);
   if (!targets.length) return 0;
   const { data: logs } = await admin.from("msg_email_log").select("user_id, sent_at").eq("thread_id", c.thread).in("user_id", targets);
   const recent = new Set((logs || []).filter((l: any) => Date.now() - new Date(l.sent_at).getTime() < 2 * 3600e3).map((l: any) => l.user_id));
-  const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+  const anon = anonClient();
   let n = 0;
   for (const uid of targets) {
     if (recent.has(uid)) continue;
-    const { data: u } = await admin.auth.admin.getUserById(uid);
-    if (!u?.user?.email) continue;
-    const md = u.user.user_metadata || {};
-    await admin.auth.admin.updateUserById(uid, { user_metadata: { ...md, notify_gym: c.gym, notify_from: c.from, notify_body: c.body } });
-    const { error } = await anon.auth.signInWithOtp({ email: u.user.email, options: { shouldCreateUser: false, emailRedirectTo: APP + "?open=messages" } });
-    await admin.auth.admin.updateUserById(uid, { user_metadata: { ...md, notify_gym: null, notify_from: null, notify_body: null } });
-    if (error) { console.log("email fallback failed", error.message); continue; }
+    const err = await notifyEmail(admin, anon, uid, c.gym, c.from, c.body);
+    if (err) { console.log("email fallback failed", err); continue; }
     await admin.from("msg_email_log").upsert({ user_id: uid, thread_id: c.thread, sent_at: new Date().toISOString() });
     n++;
   }
   return n;
+}
+// Ανακοίνωση: στην ουρά, φεύγουν σταδιακά από το pg_cron
+async function queueAnnouncement(admin: any, userIds: string[], gym: string, body: string) {
+  const targets = await withoutPush(admin, userIds);
+  if (targets.length) await admin.from("email_queue").insert(targets.map((u) => ({ user_id: u, gym_name: gym, from_name: gym + " · Ανακοίνωση", body })));
+  return targets.length;
+}
+async function sendQueue(admin: any) {
+  const { data: batch } = await admin.rpc("get_email_batch");
+  const { data: rows } = await admin.from("email_queue").select("*").is("sent_at", null).lt("attempts", 3).order("created_at").limit(batch || 4);
+  const anon = anonClient();
+  let sent = 0;
+  for (const r of rows || []) {
+    const err = await notifyEmail(admin, anon, r.user_id, r.gym_name, r.from_name, r.body);
+    if (err && err !== "no_email") await admin.from("email_queue").update({ attempts: r.attempts + 1, last_error: err.slice(0, 300) }).eq("id", r.id);
+    else { await admin.from("email_queue").update({ sent_at: new Date().toISOString(), last_error: err }).eq("id", r.id); if (!err) sent++; }
+  }
+  return { queued_sent: sent, batch: (rows || []).length };
 }
 
 Deno.serve(async (req) => {
@@ -79,6 +107,7 @@ Deno.serve(async (req) => {
       const { data: key } = await admin.rpc("get_cron_key");
       if (!key || cronKey !== key) return json({ error: "forbidden" }, 403);
       const body = await req.json().catch(() => ({}));
+      if (body.cron === "emails") return json(await sendQueue(admin));
       if (body.cron !== "expiring") return json({ error: "bad request" }, 400);
       const { data: rows, error } = await admin.rpc("expiring_reminders");
       if (error) return json({ error: error.message }, 500);
@@ -104,6 +133,7 @@ Deno.serve(async (req) => {
     let userIds: string[] = [];
     let payload: Record<string, unknown> = {};
     let emailCtx: { thread: string; gym: string; from: string; body: string } | null = null;
+    let annCtx: { gym: string; body: string } | null = null;
 
     if (body.message_id) {
       const { data: m, error: me } = await admin.from("gym_messages").select("id, gym_id, thread_id, sender_user, sender_member, sender_name, title, body, from_staff").eq("id", body.message_id).maybeSingle();
@@ -122,6 +152,7 @@ Deno.serve(async (req) => {
       const { data: gg } = await admin.from("gyms").select("name").eq("id", m.gym_id).maybeSingle();
       const gym = gg?.name || "Γυμναστήριο";
       if (m.thread_id) emailCtx = { thread: m.thread_id, gym, from: m.from_staff ? gym : (m.sender_name || ""), body: cut(m.body, 300) };
+      else annCtx = { gym, body: cut((m.title ? m.title + "\n" : "") + m.body, 400) };
       payload = m.thread_id
         ? { title: m.from_staff ? gym : (m.sender_name || "Νέο μήνυμα"), body: cut(m.body, 180), url: APP + "#/messages/thread-" + m.thread_id, tag: "t-" + m.thread_id }
         : { title: m.title ? `${gym}: ${m.title}` : gym, body: cut(m.body, 180), url: APP + "#/messages/ann", tag: "a-" + m.id };
@@ -145,9 +176,11 @@ Deno.serve(async (req) => {
     const r = await sendTo(admin, [{ userIds, payload }]);
     // Όσοι δεν έχουν καμία συσκευή με ειδοποιήσεις: email (μόνο προσωπικές συνομιλίες)
     let emails = 0;
+    let queued = 0;
     if (emailCtx) emails = await emailFallback(admin, userIds, emailCtx);
-    console.log("push", JSON.stringify({ recipients: userIds.length, ...r, emails }));
-    return json({ ...r, emails });
+    if (annCtx) queued = await queueAnnouncement(admin, userIds, annCtx.gym, annCtx.body);
+    console.log("push", JSON.stringify({ recipients: userIds.length, ...r, emails, queued }));
+    return json({ ...r, emails, queued });
   } catch (e) {
     console.log("push 500", String(e));
     return json({ error: String(e) }, 500);
