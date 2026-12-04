@@ -674,3 +674,14 @@ button.hist-row { cursor: pointer; }
 .wk-row { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
 /* Μέλη: σκελετός στατιστικών μέχρι να φορτώσουν */
 .stat-skel { display: block; height: 10px; width: 70%; border-radius: 5px; background: var(--track); margin-top: 8px; animation: shimmer 1.2s infinite; }
+/* Ιστορικό αθλητή: προπονήσεις ανά μήνα */
+.hist-month summary { cursor: pointer; list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 10px 0; }
+.hist-month summary > b { flex: 1; min-width: 0; }
+.hist-month summary::-webkit-details-marker { display: none; }
+.hist-month summary::after { content: '›'; font-size: 20px; color: var(--muted); transition: transform .15s; }
+.hist-month[open] summary::after { transform: rotate(90deg); }
+.hist-month .hm-acts { order: 3; width: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); margin-top: -2px; }
+/* ⚙ Σήμερα: σειρά καρτών */
+.hc-row { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); transition: background .3s; }
+.hc-row.moved { background: var(--brand-soft); }
+.hc-row .icon-btn { width: 34px; height: 34px; }
