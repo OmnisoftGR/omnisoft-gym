@@ -15,7 +15,8 @@ create table if not exists public.email_queue (
 create index if not exists email_queue_pending_idx on public.email_queue (created_at) where sent_at is null;
 alter table public.email_queue enable row level security;   -- μόνο service role
 
-insert into private.app_secrets (name, value) select 'email_batch', '4'
+-- 04/12: όριο Supabase → 100/ώρα, batch → 12 (≈72/ώρα)
+insert into private.app_secrets (name, value) select 'email_batch', '12'
 where not exists (select 1 from private.app_secrets where name = 'email_batch');
 
 create or replace function public.get_email_batch()
