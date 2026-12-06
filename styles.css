@@ -166,9 +166,26 @@ input[type=color] { padding: 4px; }
 /* ---------- Stickman ---------- */
 .stick { width: 64px; height: 64px; flex: none; background: var(--surface-2); border-radius: 12px; border: 1px solid var(--line); }
 .stick.big { width: 200px; height: 200px; }
-.stick line, .stick polyline { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
-.stick circle { fill: var(--brand); }
-.stick .ground { stroke: var(--line); stroke-width: 3; }
+/* Εικονογράμματα ασκήσεων: φιγούρα, εξοπλισμός, μύες (κόκκινο κύριοι, κεχριμπαρί βοηθητικοί) */
+.stick { --fig: #2a2f38; --eqc: #b8bfc9; --eqd: #8c95a3; --mp: #e5262f; --ms: #f2a516; }
+@media (prefers-color-scheme: dark) { .stick { --fig: #dfe3e9; --eqc: #4a5566; --eqd: #6b7789; } }
+.stick .b { stroke: var(--fig); stroke-width: 10; stroke-linecap: round; fill: none; }
+.stick .b.t { stroke-width: 14; }
+.stick .b.far { opacity: .4; }
+.stick .b.p { stroke: var(--mp); } .stick .b.s { stroke: var(--ms); }
+.stick .j.p { fill: var(--mp); } .stick .j.s { fill: var(--ms); }
+.stick .hd { fill: var(--fig); }
+.stick .eq { fill: var(--eqc); } .stick .eq2 { fill: var(--eqd); }
+.stick .eqs { stroke: var(--eqd); stroke-width: 4; stroke-linecap: round; fill: none; }
+.stick .eqs.thin { stroke-width: 2.5; } .stick .eqs.wide { stroke-width: 7; } .stick .eqs.pad { stroke: var(--eqc); stroke-width: 9; } .stick .eqs.rail { stroke: var(--eqc); stroke-width: 5; }
+.stick .cable { stroke: var(--eqd); stroke-width: 1.6; }
+.stick .rope { stroke: var(--eqd); stroke-width: 2; fill: none; }
+.stick .floor { stroke: var(--eqc); stroke-width: 2.5; }
+.mus-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0 4px; }
+.mus-chips span { font-size: 13px; padding: 3px 10px 3px 8px; border-radius: 99px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.mus-chips span::before { content: ''; width: 8px; height: 8px; border-radius: 50%; }
+.mus-chips .p { background: color-mix(in srgb, #e5262f 12%, transparent); color: #e5262f; } .mus-chips .p::before { background: #e5262f; }
+.mus-chips .s { background: color-mix(in srgb, #f2a516 16%, transparent); color: #b7791f; } .mus-chips .s::before { background: #f2a516; }
 button.stick-btn { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; }
 
 /* ---------- Καταγραφή προπόνησης ---------- */
@@ -283,9 +300,7 @@ button.stick-btn { padding: 0; border: 0; background: none; cursor: zoom-in; bor
   .exc { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1mm; }
   .exc small { display: block; font-size: 8pt; font-weight: 400; color: #555 !important; }
   .exc .stick { width: 11mm; height: 11mm; border: 0; border-radius: 0; }
-  .exc .stick line, .exc .stick polyline { stroke: #000 !important; stroke-width: 4; }
-  .exc .stick circle { fill: #000 !important; }
-  .exc .stick .ground { stroke: #bbb !important; }
+  .exc .stick { --fig: #000; --eqc: #c8c8c8; --eqd: #9a9a9a; background: none; }
   .prog.compact td.ex { font-size: 8pt; }
   .prog.compact .exc .stick { width: 7mm; height: 7mm; }
   .notes { min-height: var(--notesh, 45mm); border: .25mm solid #555; border-radius: 1.5mm; margin: 3mm auto 0; width: 98.5%; box-sizing: border-box; padding: 1.5mm; font-size: 9pt; }
@@ -355,7 +370,7 @@ button.stick-btn { padding: 0; border: 0; background: none; cursor: zoom-in; bor
 .mrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; min-height: 52px; }
 .card.rows > .mrow:first-child { border-top: 0; }
 .avatar.sm { width: 34px; height: 34px; font-size: 13px; }
-.stick-btn.sm .stick { width: 40px; height: 40px; border-radius: 10px; }
+.stick-btn.sm .stick { width: 48px; height: 48px; border-radius: 10px; }
 h2.grp { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
 .seg.scroll button { flex: none; padding: 8px 12px; }
 .seg .cnt { font-size: 11px; color: var(--muted); font-weight: 700; margin-left: 2px; }
@@ -590,8 +605,7 @@ button.hist-row { cursor: pointer; }
 .pl-main { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4vw; text-align: center; min-height: 0; }
 .pl-stick { width: min(34vw, 46vh); }
 .pl-stick .stick, .pl-stick .stick.big { width: 100%; height: auto; aspect-ratio: 1; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); }
-.pl-stick .stick line, .pl-stick .stick polyline { stroke: #fff; }
-.pl-stick .stick .ground { stroke: rgba(255,255,255,.25); }
+.pl-stick .stick { --fig: #fff; --eqc: rgba(255,255,255,.35); --eqd: rgba(255,255,255,.55); }
 .pl-head { font-size: clamp(28px, 6vw, 72px); font-weight: 800; line-height: 1.1; }
 .pl-sub { font-size: clamp(16px, 2.6vw, 30px); opacity: .8; margin-top: 6px; }
 .pl-big { font-size: clamp(80px, 20vw, 240px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin: 2vh 0; }

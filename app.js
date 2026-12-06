@@ -206,7 +206,10 @@ function filterSheet(defs, F, onApply) {
   });
 }
 function showExercise(name, code, sub) {
-  sheet(name, `<div class="center">${Stickman.svg(code, true)}</div><p class="muted center">${esc(sub || '')}</p>`);
+  const m = Stickman.muscles(code);
+  sheet(name, `<div class="center">${Stickman.svg(code, true)}</div>
+    ${m ? `<div class="mus-chips">${m.p.split(', ').map(x => `<span class="p">${esc(x)}</span>`).join('')}${m.s ? m.s.split(', ').map(x => `<span class="s">${esc(x)}</span>`).join('') : ''}</div>` : ''}
+    <p class="muted center">${esc(sub || '')}</p>`);
 }
 
 const metricLabel = { reps_weight: 'Επαναλήψεις & κιλά', reps: 'Επαναλήψεις', time: 'Χρόνος', distance: 'Απόσταση' };
@@ -1686,31 +1689,40 @@ function inUse(why, deactivate) {
 routes.exercises = async view => {
   const [exs, lib] = await Promise.all([gymExercises(true), q(sb.from('exercise_library').select('*').order('muscle_group').order('name_el'))]);
   const have = new Set(exs.map(e => e.animation_code)), missing = lib.filter(l => !have.has(l.code));
-  let tab = 'mine', search = '', act = true, grp = '';
+  let tab = 'mine', search = '', act = true, FX = { grp: '', mus: '', eq: '', met: '' };
+  // Εξοπλισμός: από τη βιβλιοθήκη (κωδικός κίνησης), σε λίγες απλές κατηγορίες
+  const LIBC = Object.fromEntries(lib.map(l => [l.code, l]));
+  const EQ = t => !t ? 'Άλλο' : t === 'barbell' ? 'Μπάρα' : t === 'dumbbell' ? 'Αλτήρες' : t === 'kettlebell' ? 'Kettlebell' : t.startsWith('machine') ? 'Μηχάνημα'
+    : t.startsWith('cable') ? 'Τροχαλία' : t === 'bodyweight' ? 'Βάρος σώματος' : ['rower', 'treadmill', 'jump_rope'].includes(t) ? 'Αερόβια όργανα' : 'Άλλος εξοπλισμός';
+  const musOf = code => (Stickman.muscles(code)?.p || '').split(', ').filter(Boolean);
   view.innerHTML = `
     <div class="head-row"><h1>Ασκήσεις ${help('exercises')}</h1><div class="row nowrap" style="gap:6px">
       <button class="btn secondary small" id="photo" title="Από φωτογραφία εξοπλισμού (σύντομα)">${icon('camera', 'sm')}</button>
       <button class="btn small" id="custom">${icon('plus', 'sm')}Νέα</button></div></div>
     <div class="seg" id="seg"><button data-t="mine" class="active">Δικά μου (${exs.length})</button><button data-t="lib">Όλα (${missing.length})</button></div>
-    <div class="search">${icon('search', 'sm')}<input id="q" placeholder="Αναζήτηση"></div>
-    <div class="chips" id="act"></div><div class="chips grp-chips" id="grp"></div><div id="list"></div>`;
+    <div class="row nowrap" style="gap:8px;margin-bottom:10px"><div class="search grow" style="margin:0">${icon('search', 'sm')}<input id="q" placeholder="Αναζήτηση"></div><span id="fxB" class="fxb"></span></div>
+    <div class="chips" id="act"></div><div id="list"></div>`;
   const draw = () => {
-    const src = tab === 'mine' ? exs.map(e => ({ id: e.id, name: e.name, code: e.animation_code, group: e.muscle_group || 'Άλλο', sub: metricLabel[e.metric_type], active: e.active }))
-      : missing.map(l => ({ id: l.id, name: l.name_el, code: l.code, group: l.muscle_group, sub: metricLabel[l.metric_type], lib: true }));
+    const src = (tab === 'mine' ? exs.map(e => ({ id: e.id, name: e.name, code: e.animation_code, group: e.muscle_group || 'Άλλο', met: e.metric_type, active: e.active }))
+      : missing.map(l => ({ id: l.id, name: l.name_el, code: l.code, group: l.muscle_group, met: l.metric_type, lib: true })))
+      .map(x => ({ ...x, sub: metricLabel[x.met], eq: EQ(LIBC[x.code]?.equipment_type), mus: musOf(x.code) }));
     const nOn = exs.filter(e => e.active).length;
     $('#act').innerHTML = tab === 'mine' ? `<button class="chip ${act ? 'active' : ''}" data-a="1">Ενεργές <span class="badge b-muted">${nOn}</span></button>
       <button class="chip ${act ? '' : 'active'}" data-a="0">Ανενεργές <span class="badge b-muted">${exs.length - nOn}</span></button>` : '';
     $$('#act .chip').forEach(c => c.onclick = () => { act = c.dataset.a === '1'; draw(); });
-    // Ομάδες ασκήσεων (Πόδια, Γάμπες, Αερόβια…) από όσες υπάρχουν στην τρέχουσα καρτέλα
-    const base = src.filter(x => x.lib || x.active === act), groups = [...new Set(base.map(x => x.group))].sort((a, b) => a.localeCompare(b, 'el'));
-    if (grp && !groups.includes(grp)) grp = '';
-    $('#grp').innerHTML = groups.length > 1 ? `<button class="chip ${grp ? '' : 'active'}" data-g="">Όλες</button>` + groups.map(g =>
-      `<button class="chip ${grp === g ? 'active' : ''}" data-g="${esc(g)}">${esc(g)} <span class="muted">${base.filter(x => x.group === g).length}</span></button>`).join('') : '';
-    $$('#grp .chip').forEach(c => c.onclick = () => { grp = c.dataset.g; draw(); });
-    const list = base.filter(x => x.name.toLowerCase().includes(search) && (!grp || x.group === grp));
+    // Φίλτρα: ομάδα, κύριος μυς, εξοπλισμός, μέτρηση (από όσες υπάρχουν στην τρέχουσα καρτέλα)
+    const base = src.filter(x => x.lib || x.active === act), uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y, 'el'));
+    $('#fxB').innerHTML = filterBtn('fxBtn', FX);
+    $('#fxBtn').onclick = () => filterSheet([
+      { k: 'grp', l: 'Ομάδα', opts: uniq(base.map(x => x.group)).map(g => [g, g]) },
+      { k: 'mus', l: 'Κύριος μυς', opts: uniq(base.flatMap(x => x.mus)).map(m => [m, m]) },
+      { k: 'eq', l: 'Εξοπλισμός', opts: uniq(base.map(x => x.eq)).map(e => [e, e]) },
+      { k: 'met', l: 'Μέτρηση', opts: uniq(base.map(x => x.met)).map(m => [m, metricLabel[m] || m]) }], FX, T => { FX = T; draw(); });
+    const list = base.filter(x => x.name.toLowerCase().includes(search) && (!FX.grp || x.group === FX.grp) && (!FX.mus || x.mus.includes(FX.mus))
+      && (!FX.eq || x.eq === FX.eq) && (!FX.met || x.met === FX.met));
     $('#list').innerHTML = [...groupBy(list, x => x.group)].map(([g, xs]) => `<h2 class="grp">${esc(g)} <span class="muted">${xs.length}</span></h2><div class="card rows cols">${xs.map(x => `
       <div class="mrow"><button class="stick-btn sm" data-show="${x.id}">${Stickman.svg(x.code)}</button>
-        <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(x.name)}</b><div class="muted tiny">${esc(x.sub)}</div></div>
+        <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(x.name)}</b><div class="muted tiny ellipsis">${esc([x.mus.join(', '), x.eq].filter(Boolean).join(' · ') || x.sub)}</div></div>
         ${x.lib ? `<button class="icon-btn" data-addlib="${x.id}" title="Προσθήκη" aria-label="Προσθήκη">${icon('plus', 'sm')}</button>` :
           `<button class="icon-btn" data-more="${x.id}" title="Ενέργειες" aria-label="Ενέργειες">${icon('more', 'sm')}</button>`}</div>`).join('')}</div>`).join('')
       || `<div class="card empty">${tab === 'mine' && !act ? 'Καμία ανενεργή άσκηση' : 'Δεν βρέθηκαν ασκήσεις'}</div>`;
