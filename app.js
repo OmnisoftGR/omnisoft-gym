@@ -3910,12 +3910,13 @@ routes.card = async view => {
       <span style="font-size:26px;font-weight:800;color:var(--bad)">${money(bal)}</span></div>` : ''}
     ${plans.length ? `<h2>Πακέτα σχολής</h2><div class="pk-grid">${plans.map(p => { const mine = cur && cur.plan_id === p.id;
       return `<div class="pk ${mine ? 'mine' : ''}">
-        <div class="pk-top"><span class="pk-ico">${icon(p.kind === 'time' ? 'cal' : 'checkSq', 'sm')}</span><b class="pk-name grow">${esc(p.name)}</b>${mine ? '<span class="badge b-brand">Το πακέτο σου</span>' : ''}</div>
-        <div class="pk-price">${money(p.price)}</div>
-        <div class="pk-meta"><span>${pDur(p)}</span>${p.weekly_limit ? `<span>${p.weekly_limit}× την εβδομάδα</span>` : ''}</div>
-        ${p.activity_ids?.length ? `<div class="pk-acts">${p.activity_ids.map(a => ctN[a]).filter(Boolean).map(a => `<span>${esc(a)}</span>`).join('')}</div>` : '<div class="pk-acts"><span>Όλες οι δραστηριότητες</span></div>'}
+        <div class="pk-top"><span class="pk-ico">${icon(p.kind === 'time' ? 'clock' : 'checkSq', 'sm')}</span>
+          <div class="grow" style="min-width:0"><b class="pk-name">${esc(p.name)}</b>
+            <div class="pk-meta">${pDur(p)}${p.weekly_limit ? ` · ${p.weekly_limit}×/εβδ.` : ''}${mine ? ' · <b style="color:var(--brand)">το πακέτο σου</b>' : ''}</div></div>
+          <div class="pk-price">${money(p.price)}</div></div>
         ${p.description ? `<p class="pk-desc">${esc(p.description)}</p>` : ''}
-        ${msgOn ? `<button class="btn ${mine ? '' : 'secondary'} small block" data-want="${p.id}">${icon('send', 'sm')}${mine ? 'Ανανέωση' : 'Το θέλω'}</button>` : ''}</div>`; }).join('')}</div>` : ''}
+        <div class="pk-bot"><div class="pk-acts">${(p.activity_ids?.length ? p.activity_ids.map(a => ctN[a]).filter(Boolean) : ['Όλες οι δραστηριότητες']).map(a => `<span>${esc(a)}</span>`).join('')}</div>
+          ${msgOn ? `<button class="btn ${mine ? '' : 'secondary'} small" data-want="${p.id}">${mine ? 'Ανανέωση' : 'Το θέλω'}</button>` : ''}</div></div>`; }).join('')}</div>` : ''}
     <div class="card pk-ask"><div class="grow"><b>Ανανέωση ή αλλαγή πακέτου;</b><div class="small muted">${msgOn ? 'Στείλε με ένα πάτημα μήνυμα στη σχολή και θα σε ενημερώσουν.' : 'Μίλησε με τη σχολή.'}</div></div>
       ${msgOn ? `<button class="btn small" id="askRenew">${icon('send', 'sm')}Μήνυμα</button>` : ''}</div>`;
   // Έτοιμο μήνυμα προς τη σχολή (ο αθλητής μπορεί να το αλλάξει πριν τη στείλει)
