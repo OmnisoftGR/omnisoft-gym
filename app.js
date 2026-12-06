@@ -676,7 +676,7 @@ const HELP = {
     <p class="small muted">Οι προπονητές δεν βλέπουν αυτή την ενότητα. Βλέπουν μόνο αν η συνδρομή είναι ενεργή ή ληγμένη.</p>`],
   mysub: ['Η συνδρομή μου', `<ul><li>Μέχρι πότε ισχύει η συνδρομή σας ή πόσες επισκέψεις σας απομένουν.</li>
     <li>Αν υπάρχει υπόλοιπο προς εξόφληση, εμφανίζεται με κόκκινο.</li>
-    <li>Για ανανέωση ή πάγωμα επικοινωνήστε με τη σχολή.</li></ul>`],
+    <li>Στα πακέτα της σχολής, «Το θέλω» ή «Ανανέωση» στέλνει έτοιμο μήνυμα στη σχολή (μπορείτε να το αλλάξετε πριν την αποστολή). Για πάγωμα επικοινωνήστε με τη σχολή.</li></ul>`],
   members: ['Μέλη', `<h4>Καρτέλες</h4><ul><li><b>Ενεργά:</b> όλοι, αθλητές και προσωπικό.</li><li><b>Αθλητές / Προπονητές:</b> μόνο αυτή η ομάδα.</li>
     <li><b>Χωρίς λογαριασμό:</b> όσοι δεν έχουν μπει ακόμα στην εφαρμογή. Δεν βλέπουν το πρόγραμμά τους στο κινητό, γι' αυτό από εδώ το τυπώνετε σε χαρτί με το 🖨.</li>
     <li><b>Ανενεργά:</b> μέλη που σταμάτησαν. Δεν χρεώνονται και δεν χάνεται το ιστορικό τους.</li></ul>
@@ -3887,7 +3887,7 @@ routes.card = async view => {
     q(sb.from('membership_plans').select('*').eq('gym_id', st.cur.gym_id).eq('active', true).order('sort_order').order('price')),
     q(sb.from('class_types').select('id, name').eq('gym_id', st.cur.gym_id))
   ]);
-  const { cur, valid } = memState(ms);
+  const { cur, valid } = memState(ms), msgOn = has('messages');
   const ctN = Object.fromEntries(cts.map(c => [c.id, c.name]));
   const pDur = p => p.kind === 'time' ? `${p.months} ${p.months === 1 ? 'μήνας' : 'μήνες'}` : `${p.visits} ${p.visits === 1 ? 'επίσκεψη' : 'επισκέψεις'}${p.valid_days ? ` · ισχύ ${p.valid_days} ημέρες` : ''}`;
   const bal = ms.filter(m => m.status !== 'cancelled').reduce((a, m) => a + +m.price, 0) - ps.reduce((a, p) => a + +p.amount, 0);
@@ -3895,8 +3895,8 @@ routes.card = async view => {
   const status = !cur ? 'none' : cur.status === 'frozen' ? 'frozen' : !valid ? 'expired'
     : ((left != null && left <= 7) || (cur.kind === 'visits' && cur.visits_total - cur.visits_used <= 2)) ? 'expiring' : 'active';
   view.innerHTML = `<h1>Η συνδρομή μου ${help('mysub')}</h1>
-    <div class="card list-item" style="background:var(--bar);color:#fff;border:0">${avatar(me.full_name, 'lg', st.cur.member_id)}
-      <div class="grow"><h2 style="margin:0;color:#fff">${esc(me.full_name)}</h2><div class="small" style="opacity:.75">${esc(st.cur.gym_name)}</div></div></div>
+    <div class="card list-item me-head">${avatar(me.full_name, '', st.cur.member_id)}
+      <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(me.full_name)}</b><div class="tiny" style="opacity:.75">${esc(st.cur.gym_name)}</div></div></div>
     <div class="card"><div class="row between"><b>Συνδρομή</b><span class="badge ${SUB[status][0]}">${SUB[status][1]}</span></div>
       ${cur ? `<h2 style="margin:10px 0 4px">${esc(cur.plan_name)}</h2>
         ${cur.kind === 'visits' ? `<div class="row between small"><span>Επισκέψεις</span><b>${cur.visits_total - cur.visits_used} από ${cur.visits_total}</b></div>
@@ -3908,12 +3908,27 @@ routes.card = async view => {
     ${bal > 0.009 ? `<div class="card row between nowrap" style="border-color:var(--b-bad);background:var(--bad-soft)">
       <div><b>Υπόλοιπο προς εξόφληση</b><div class="small muted">Εξοφλείται στη σχολή</div></div>
       <span style="font-size:26px;font-weight:800;color:var(--bad)">${money(bal)}</span></div>` : ''}
-    ${plans.length ? `<h2>Πακέτα σχολής</h2><div class="card" style="padding:4px 14px">${plans.map((p, i) => `<div class="row nowrap" style="padding:12px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
-      <div class="grow" style="min-width:0"><b>${esc(p.name)}</b><div class="small muted">${pDur(p)}${p.weekly_limit ? ` · ${p.weekly_limit}×/εβδ.` : ''}</div>
-        ${p.activity_ids?.length ? `<div class="tiny muted">${esc(p.activity_ids.map(a => ctN[a]).filter(Boolean).join(' + '))}</div>` : ''}
-        ${p.description ? `<div class="tiny muted">${esc(p.description)}</div>` : ''}</div>
-      <b style="font-size:18px">${money(p.price)}</b></div>`).join('')}</div>
-      <p class="tiny muted center">Για ανανέωση ή αλλαγή πακέτου μίλησε με τη σχολή ή στείλε μήνυμα.</p>` : ''}`;
+    ${plans.length ? `<h2>Πακέτα σχολής</h2><div class="pk-grid">${plans.map(p => { const mine = cur && cur.plan_id === p.id;
+      return `<div class="pk ${mine ? 'mine' : ''}">
+        <div class="pk-top"><span class="pk-ico">${icon(p.kind === 'time' ? 'cal' : 'checkSq', 'sm')}</span><b class="pk-name grow">${esc(p.name)}</b>${mine ? '<span class="badge b-brand">Το πακέτο σου</span>' : ''}</div>
+        <div class="pk-price">${money(p.price)}</div>
+        <div class="pk-meta"><span>${pDur(p)}</span>${p.weekly_limit ? `<span>${p.weekly_limit}× την εβδομάδα</span>` : ''}</div>
+        ${p.activity_ids?.length ? `<div class="pk-acts">${p.activity_ids.map(a => ctN[a]).filter(Boolean).map(a => `<span>${esc(a)}</span>`).join('')}</div>` : '<div class="pk-acts"><span>Όλες οι δραστηριότητες</span></div>'}
+        ${p.description ? `<p class="pk-desc">${esc(p.description)}</p>` : ''}
+        ${msgOn ? `<button class="btn ${mine ? '' : 'secondary'} small block" data-want="${p.id}">${icon('send', 'sm')}${mine ? 'Ανανέωση' : 'Το θέλω'}</button>` : ''}</div>`; }).join('')}</div>` : ''}
+    <div class="card pk-ask"><div class="grow"><b>Ανανέωση ή αλλαγή πακέτου;</b><div class="small muted">${msgOn ? 'Στείλε με ένα πάτημα μήνυμα στη σχολή και θα σε ενημερώσουν.' : 'Μίλησε με τη σχολή.'}</div></div>
+      ${msgOn ? `<button class="btn small" id="askRenew">${icon('send', 'sm')}Μήνυμα</button>` : ''}</div>`;
+  // Έτοιμο μήνυμα προς τη σχολή (ο αθλητής μπορεί να το αλλάξει πριν τη στείλει)
+  const askSheet = text => sheet('Μήνυμα στη σχολή', `<textarea id="akT" rows="4" style="width:100%">${esc(text)}</textarea>
+    <button class="btn block" id="akS" style="margin-top:10px">${icon('send', 'sm')}Αποστολή</button>
+    <p class="tiny muted center" style="margin:6px 0 0">Θα το δει η σχολή στα Μηνύματα και θα σου απαντήσει εκεί.</p>`, (el, close) => {
+    $('#akS', el).onclick = async () => { const body = $('#akT', el).value.trim(); if (!body) return; $('#akS', el).disabled = true;
+      try { const r = await q(sb.rpc('send_thread_message', { p_gym: st.cur.gym_id, p_body: body, p_member: null }));
+        pushNotify({ message_id: r.message_id }); close(); toast('Στάλθηκε στη σχολή'); } catch { $('#akS', el).disabled = false; } };
+  });
+  if ($('#askRenew')) $('#askRenew').onclick = () => askSheet(cur ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${cur.plan_name}).` : 'Γεια σας! Θα ήθελα να ξεκινήσω συνδρομή. Ποιο πακέτο μου προτείνετε;');
+  $$('[data-want]', view).forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.want), mine = cur && cur.plan_id === p.id;
+    askSheet(mine ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${p.name}, ${money(p.price)}).` : `Γεια σας! Θα ήθελα το πακέτο «${p.name}» (${money(p.price)}).`); });
 };
 
 // =====================================================================

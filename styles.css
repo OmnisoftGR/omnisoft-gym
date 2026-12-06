@@ -769,3 +769,19 @@ button.hist-row { cursor: pointer; }
 .stick .pad.thin { stroke-width: 4; }
 .stick .roll { stroke: var(--eqd); stroke-width: 9; stroke-linecap: round; }
 .stick .eqs.bar { stroke-width: 4.5; }
+
+/* Η συνδρομή μου: μικρή κεφαλίδα + κάρτες πακέτων */
+.me-head { background: var(--bar); color: #fff; border: 0; padding: 10px 14px; gap: 10px; }
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; margin-bottom: 12px; }
+.pk { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.pk.mine { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.pk-top { display: flex; align-items: center; gap: 10px; }
+.pk-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.pk-name { font-size: 16px; line-height: 1.25; }
+.pk-price { font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--brand); }
+.pk-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+.pk-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.pk-acts span { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); }
+.pk-desc { font-size: 13px; color: var(--muted); margin: 0; }
+.pk .btn { margin-top: auto; }
+.pk-ask { display: flex; align-items: center; gap: 12px; }
