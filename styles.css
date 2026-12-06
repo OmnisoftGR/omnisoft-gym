@@ -169,8 +169,20 @@ input[type=color] { padding: 4px; }
 /* Εικονογράμματα ασκήσεων: φιγούρα, εξοπλισμός, μύες (κόκκινο κύριοι, κεχριμπαρί βοηθητικοί) */
 .stick { --fig: #2a2f38; --eqc: #b8bfc9; --eqd: #8c95a3; --mp: #e5262f; --ms: #f2a516; }
 @media (prefers-color-scheme: dark) { .stick { --fig: #dfe3e9; --eqc: #4a5566; --eqd: #6b7789; } }
-.stick .b { stroke: var(--fig); stroke-width: 10; stroke-linecap: round; fill: none; }
-.stick .b.t { stroke-width: 14; }
+.stick .b { stroke: var(--fig); stroke-width: var(--sw, 7.5); stroke-linecap: round; fill: none; }
+.stick .b.t { stroke-width: var(--swt, 10.5); }
+/* Στυλ φιγούρας: πιο λεπτό ή με περίγραμμα (κλάση σε γονικό στοιχείο) */
+.pic-thin .stick { --sw: 7.5; --swt: 10.5; } .pic-thinner .stick { --sw: 5.5; --swt: 8; }
+.pic-outline .stick { --swo: 11; --swto: 15; --swi: 6.5; --swti: 10.5; } .pic-outline.pic-thin .stick { --swo: 8.5; --swto: 12; --swi: 4.5; --swti: 8; }
+.pic-outline .stick .ol .b { stroke-width: var(--swo); }
+.pic-outline .stick .ol .b.t { stroke-width: var(--swto); }
+.pic-outline .stick .ol .b.p, .pic-outline .stick .ol .b.s { stroke: var(--fig); }
+.pic-outline .stick .olf .b { stroke: var(--olf, #fff); stroke-width: var(--swi); }
+.pic-outline .stick .olf .b.t { stroke-width: var(--swti); }
+.pic-outline .stick .olf .b.p { stroke: var(--mp); } .pic-outline .stick .olf .b.s { stroke: var(--ms); }
+.pic-outline .stick .olf .hd { fill: var(--olf, #fff); stroke: var(--fig); stroke-width: 2.5; } .pic-outline .stick .ol .hd { display: none; }
+.pic-outline .stick .ol .j { fill: var(--fig); }
+@media (prefers-color-scheme: dark) { .pic-outline .stick { --olf: #151b23; } }
 .stick .b.far { opacity: .4; }
 .stick .b.p { stroke: var(--mp); } .stick .b.s { stroke: var(--ms); }
 .stick .j.p { fill: var(--mp); } .stick .j.s { fill: var(--ms); }

@@ -207,7 +207,7 @@
 
   // ---------- Σχεδίαση ----------
   const L = (a, b, c, op) => `<line class="${c}" x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"${op ? ` opacity="${op}"` : ''}/>`;
-  function scene(sc, mu, k0, ang) {
+  function scene(sc, mu, k0, ang, ol) {
     const c = part => mu && mu.p.includes(part) ? ' p' : mu && mu.s.includes(part) ? ' s' : '';
     const A = (ang || 0) * Math.PI / 180; C = Math.cos(A); S = Math.sin(A);
     // Πλήρη σημεία και των δύο πλευρών: +z κοντινή, −z μακρινή (κατοπτρικά, εκτός αν δόθηκαν el2/ha2/kn2/ft2)
@@ -226,13 +226,16 @@
                arms: L(sh(sgn), q[e], 'b' + c('uarm'), op) + L(q[e], q[h], 'b' + c('farm'), op) }; };
     const F = side(-near, farOp), N = side(near, '');
     const mid = lerp(q.neck, q.hip, .5);
-    return `<line class="floor" x1="2" y1="112.5" x2="158" y2="112.5"/>${sc.back ? sc.back(k) : ''}<g class="fig">${F.legs}${F.arms}
+    const fig = `${F.legs}${F.arms}
       ${L(hp(-1), hp(1), 'b t' + c('core'))}${L(sh(-1), sh(1), 'b t' + c('up'))}
       ${N.legs}${L(q.neck, mid, 'b t' + c('up'))}${L(mid, q.hip, 'b t' + c('core'))}
-      ${c('glute') ? `<circle class="j${c('glute')}" cx="${f1(q.hip[0])}" cy="${f1(q.hip[1])}" r="7.5"/>` : ''}
+      ${c('glute') ? `<circle class="j${c('glute')}" cx="${f1(q.hip[0])}" cy="${f1(q.hip[1])}" r="6"/>` : ''}
       <circle class="hd" cx="${f1(q.head[0])}" cy="${f1(q.head[1])}" r="9.5"/>
       ${N.arms}
-      ${c('delt') ? [sh(-1), sh(1)].map(p => `<circle class="j${c('delt')}" cx="${f1(p[0])}" cy="${f1(p[1])}" r="6.5"/>`).join('') : ''}</g>${sc.front ? sc.front(k) : ''}`;
+      ${c('delt') ? [sh(-1), sh(1)].map(p => `<circle class="j${c('delt')}" cx="${f1(p[0])}" cy="${f1(p[1])}" r="5.5"/>`).join('') : ''}`;
+    // Περίγραμμα: η φιγούρα δύο φορές, από κάτω χοντρή σκούρα, από πάνω λεπτότερη ανοιχτή (ή στο χρώμα του μυός)
+    return `<line class="floor" x1="2" y1="112.5" x2="158" y2="112.5"/>${sc.back ? sc.back(k) : ''}`
+      + (ol ? `<g class="fig ol">${fig}</g><g class="fig olf">${fig}</g>` : `<g class="fig">${fig}</g>`) + (sc.front ? sc.front(k) : '');
   }
   const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * t);
   function poseAt(sc, now) {
@@ -246,7 +249,7 @@
   }
   function draw(el, now) {
     const code = el.dataset.anim, sc = SCN[sceneOf(code)];
-    el.firstElementChild.innerHTML = scene(sc, musclesOf(code), poseAt(sc, now), (sc.ang || 0) + (+el.dataset.ang || 0));
+    el.firstElementChild.innerHTML = scene(sc, musclesOf(code), poseAt(sc, now), (sc.ang || 0) + (+el.dataset.ang || 0), el.closest('.pic-outline'));
   }
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Περιστροφή με σύρσιμο στη μεγάλη προβολή (pointer events, και με αφή)
