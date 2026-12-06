@@ -678,7 +678,8 @@ button.hist-row { cursor: pointer; }
 .prod-img.sm { width: 52px; height: 52px; border-radius: 10px; flex: none; }
 .prod-img.sm.empty-img .i { width: 22px; height: 22px; }
 .prod-img.big { border-radius: 14px; aspect-ratio: auto; max-height: 60vh; object-fit: contain; }
-.prod-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.prod-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; flex: 1; }
+.prod-body .btn { margin-top: auto !important; align-self: stretch; }
 .prod-price { font-weight: 800; font-size: 18px; color: var(--brand); }
 
 /* ---------- Σήμερα (αρχική προπονητή) ---------- */

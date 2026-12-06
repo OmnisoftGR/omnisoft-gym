@@ -3945,12 +3945,10 @@ routes.shop = async view => {
   const msgOn = has('messages');
   const want = p => askSchool(p.stock === 0 ? `Γεια σας! Το «${p.name}» θα ξαναέρθει; Θα με ενδιέφερε.` : `Γεια σας! Θα ήθελα το «${p.name}»${p.price != null ? ` (${money(p.price)})` : ''}.`);
   view.innerHTML = `<h1>Βιτρίνα</h1>
-    ${ps.length ? `<div class="pk-grid">${ps.map(p => `<div class="pk">
-        <div class="pk-top" data-p="${p.id}" style="cursor:pointer">${prodImg(p, 'sm')}
-          <div class="grow" style="min-width:0"><b class="pk-name">${esc(p.name)}</b><div class="pk-meta">${p.stock === 0 ? '<span style="color:var(--bad)">Εξαντλήθηκε</span>' : 'Διαθέσιμο στη σχολή'}</div></div>
-          ${p.price != null ? `<div class="pk-price">${money(p.price)}</div>` : ''}</div>
-        ${p.description || msgOn ? `<div class="pk-bot"><p class="pk-desc ellipsis grow" data-p="${p.id}" style="cursor:pointer">${esc(p.description || '')}</p>
-          ${msgOn ? `<button class="btn secondary small" data-want="${p.id}">${p.stock === 0 ? 'Ρώτα' : 'Το θέλω'}</button>` : ''}</div>` : ''}</div>`).join('')}</div>`
+    ${ps.length ? `<div class="prod-grid">${ps.map(p => `<div class="card prod">
+        <div data-p="${p.id}" class="tap" style="cursor:pointer">${prodImg(p)}</div>
+        <div class="prod-body"><b data-p="${p.id}" style="cursor:pointer">${esc(p.name)}</b>${p.price != null ? `<div class="prod-price">${money(p.price)}</div>` : ''}${prodAvail(p)}
+          ${msgOn ? `<button class="btn secondary small block" data-want="${p.id}" style="margin-top:2px">${p.stock === 0 ? 'Ρώτα' : 'Το θέλω'}</button>` : ''}</div></div>`).join('')}</div>`
     : '<div class="card empty">Η σχολή δεν έχει προσθέσει ακόμα προϊόντα.</div>'}
     <div class="card pk-ask"><div class="grow"><b>Ψάχνεις κάτι άλλο;</b><div class="small muted">${msgOn ? 'Τα προϊόντα αγοράζονται στη σχολή. Στείλε μήνυμα για ό,τι χρειάζεσαι.' : 'Τα προϊόντα αγοράζονται στη σχολή. Ρώτα τον προπονητή σου.'}</div></div>
       ${msgOn ? `<button class="btn small" id="askShop">${icon('send', 'sm')}Μήνυμα</button>` : ''}</div>`;
