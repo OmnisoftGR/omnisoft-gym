@@ -753,3 +753,7 @@ button.hist-row { cursor: pointer; }
 .stick.big:active { cursor: grabbing; }
 .rot-hint { font-size: 12px; color: var(--muted); text-align: center; margin-top: 4px; }
 .pl-stick .rot-hint { color: rgba(255,255,255,.6); }
+.stick .pad { fill: var(--eqc); stroke: var(--eqc); stroke-width: 8; stroke-linejoin: round; }
+.stick .pad.thin { stroke-width: 4; }
+.stick .roll { stroke: var(--eqd); stroke-width: 9; stroke-linecap: round; }
+.stick .eqs.bar { stroke-width: 4.5; }
