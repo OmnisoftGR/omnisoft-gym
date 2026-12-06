@@ -2,7 +2,7 @@
 // Κλήση από την εφαρμογή (με το JWT του χρήστη): { message_id } για μηνύματα γυμναστηρίου ή { support_message_id } για υποστήριξη.
 // Ελέγχει ότι ο καλών είναι ο αποστολέας, βρίσκει τους παραλήπτες και τις συσκευές τους και στέλνει.
 // Όσοι δεν έχουν συσκευή με ειδοποιήσεις παίρνουν email: συνομιλίες αμέσως, ανακοινώσεις σταδιακά από ουρά (pg_cron, { cron: "emails" }).
-// Κλήση από το pg_cron: { cron: "expiring" } με κεφαλίδα x-cron-key → υπενθύμιση λήξης συνδρομής στους αθλητές.
+// Κλήση από το pg_cron (κεφαλίδα x-cron-key): { cron: "expiring" } → υπενθύμιση λήξης συνδρομής · { cron: "classes" } → υπενθύμιση 1 ώρα πριν από την κράτηση.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -108,6 +108,14 @@ Deno.serve(async (req) => {
       if (!key || cronKey !== key) return json({ error: "forbidden" }, 403);
       const body = await req.json().catch(() => ({}));
       if (body.cron === "emails") return json(await sendQueue(admin));
+      if (body.cron === "classes") {   // υπενθύμιση 1 ώρα πριν από την κράτηση (κάθε 15′)
+        const { data: rows, error } = await admin.rpc("class_reminders_due");
+        if (error) return json({ error: error.message }, 500);
+        const hm = (t: string) => new Date(t).toLocaleTimeString("el-GR", { timeZone: "Europe/Athens", hour: "2-digit", minute: "2-digit", hour12: false });
+        const items = (rows || []).map((r: any) => ({ userIds: [r.user_id],
+          payload: { title: r.gym_name, body: `Σε 1 ώρα: ${r.class_name} στις ${hm(r.starts_at)}. Τα λέμε! 💪`, url: APP + "#/book", tag: "cls-" + r.starts_at } }));
+        return json({ reminders: items.length, ...(await sendTo(admin, items)) });
+      }
       if (body.cron !== "expiring") return json({ error: "bad request" }, 400);
       const { data: rows, error } = await admin.rpc("expiring_reminders");
       if (error) return json({ error: error.message }, 500);

@@ -248,7 +248,7 @@ function renderAuth(mode) {
   if (!mode) mode = join || ref ? 'signup' : 'login';
   const titles = { login: 'Σύνδεση', signup: 'Νέος λογαριασμός', reset: 'Επαναφορά κωδικού' };
   app.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="authForm">${authLogo()}
-    ${join ? `<div class="join-banner" id="joinBanner">Εγγραφή στο γυμναστήριο…</div>` : ''}
+    ${join ? `<div class="join-banner" id="joinBanner">Εγγραφή στη σχολή…</div>` : ''}
     ${ref ? `<div class="join-banner" id="refBanner">${icon('gift', 'sm')} Πρόσκληση για εγγραφή σχολής</div>` : ''}
     <h1>${titles[mode]}</h1>
     ${mode === 'signup' && join ? `<div class="field"><label>Ονοματεπώνυμο</label><input name="full_name" required autocomplete="name"></div>
@@ -264,10 +264,10 @@ function renderAuth(mode) {
          <button type="button" class="link-btn" data-mode="reset">Ξέχασα τον κωδικό</button>`}
     </div>
     ${mode === 'signup' && ref ? `<p class="muted small">Φτιάξε λογαριασμό με το email σου. Μετά την επιβεβαίωση διαλέγεις πακέτο και δηλώνεις τη σχολή σου.</p>` : ''}
-    ${mode === 'signup' && !join && !ref ? `<p class="muted small">Αθλητές και προπονητές: χρησιμοποιήστε το email που έχει δηλώσει το γυμναστήριό σας.
-       Ιδιοκτήτες: μετά την εγγραφή δηλώνετε το γυμναστήριό σας.</p>` : ''}
-    ${mode === 'signup' && join ? `<p class="muted small">Θα σου έρθει email επιβεβαίωσης. Πάτησέ το και θα μπεις κατευθείαν στο γυμναστήριο.</p>` : ''}
-    ${join ? `<p class="tiny center" style="margin-top:10px"><button type="button" class="link-btn" id="noJoin">Δεν θέλω εγγραφή σε γυμναστήριο</button></p>` : ''}
+    ${mode === 'signup' && !join && !ref ? `<p class="muted small">Αθλητές και προπονητές: χρησιμοποιήστε το email που έχει δηλώσει η σχολή σας.
+       Ιδιοκτήτες: μετά την εγγραφή δηλώνετε τη σχολή σας.</p>` : ''}
+    ${mode === 'signup' && join ? `<p class="muted small">Θα σου έρθει email επιβεβαίωσης. Πάτησέ το και θα μπεις κατευθείαν στη σχολή.</p>` : ''}
+    ${join ? `<p class="tiny center" style="margin-top:10px"><button type="button" class="link-btn" id="noJoin">Δεν θέλω εγγραφή σε σχολή</button></p>` : ''}
     ${ref ? `<p class="tiny center" style="margin-top:10px"><button type="button" class="link-btn" id="noRef">Δεν θέλω εγγραφή σχολής</button></p>` : ''}
     <p class="tiny muted center" style="margin-top:14px"><a href="privacy.html" target="_blank" rel="noopener">Πολιτική απορρήτου</a></p>
   </form></div>`;
@@ -282,7 +282,7 @@ function renderAuth(mode) {
     sb.rpc('gym_join_info', { p_code: join }).then(({ data }) => { const b = $('#joinBanner'); if (!b) return;
       const g = data && data[0];
       if (g) { b.innerHTML = `Εγγραφή στο <b>${esc(g.gym_name)}</b>`; if (g.primary_color) b.style.borderColor = g.primary_color; }
-      else { b.textContent = 'Ο σύνδεσμος εγγραφής δεν ισχύει. Ζητήστε νέο QR από το γυμναστήριο.'; b.classList.add('bad'); store.del('join_code'); } });
+      else { b.textContent = 'Ο σύνδεσμος εγγραφής δεν ισχύει. Ζητήστε νέο QR από τη σχολή.'; b.classList.add('bad'); store.del('join_code'); } });
   }
   $('#authForm').onsubmit = async e => {
     e.preventDefault();
@@ -619,7 +619,7 @@ const HELP = {
   attendance: ['Παρουσίες', `<h4>Τμήμα</h4><ul><li>Διαλέγετε το τμήμα της ώρας (π.χ. 18:00 Kickboxing) και βλέπετε όσους έκλεισαν θέση.</li>
     <li>Πατάτε ✓ σε όσους ήρθαν. Ξαναπατώντας το ✓ το αναιρείτε.</li>
     <li>Για όποιον ήρθε χωρίς να κλείσει θέση, πατήστε <b>«Ήρθε χωρίς κράτηση»</b>: μπαίνει στο τμήμα και σημειώνεται παρών.</li></ul>
-    <h4>Όλοι</h4><ul><li>Όλοι οι αθλητές του γυμναστηρίου, για όσους έρχονται χωρίς τμήμα (π.χ. ελεύθερη προπόνηση στα όργανα).</li>
+    <h4>Όλοι</h4><ul><li>Όλοι οι αθλητές της σχολής, για όσους έρχονται χωρίς τμήμα (π.χ. ελεύθερη προπόνηση στα όργανα).</li>
     <li>Πατάτε το όνομα για παρών. Ξαναπατώντας ρωτάει αν θέλετε αναίρεση.</li>
     <li>Με τα βελάκια ή την ημερομηνία πηγαίνετε σε προηγούμενες ημέρες για διορθώσεις.</li></ul>
     <h4>Καλό να ξέρετε</h4><ul><li>Όταν ο αθλητής καταγράφει προπόνηση στο κινητό του, σημειώνεται παρών αυτόματα.</li>
@@ -654,7 +654,7 @@ const HELP = {
     <h4>1. Πακέτα (κάντε τα πρώτα)</h4><ul>
     <li>Ο τιμοκατάλογός σας: π.χ. «Μηνιαίο · 50 €» (συνδρομή) ή «10 επισκέψεις · 70 €».</li>
     <li><b>Ισχύει για:</b> διαλέγετε τις δραστηριότητες που καλύπτει, π.χ. μόνο Kick box ή Kick box + Pilates. Καμία επιλογή = όλες. Με <b>Φορές/εβδομάδα</b> βάζετε όριο, π.χ. 3. Ο αθλητής δεν μπορεί να κλείσει θέση σε δραστηριότητα που δεν καλύπτει ή πάνω από το όριο.</li>
-    <li>Τα στήνετε μία φορά. Με το 🖨 <b>Εκτύπωση</b> βγαίνει σελίδα A4 με τα πακέτα και τα στοιχεία του γυμναστηρίου, για να τη δίνετε σε αθλητές.</li></ul>
+    <li>Τα στήνετε μία φορά. Με το 🖨 <b>Εκτύπωση</b> βγαίνει σελίδα A4 με τα πακέτα και τα στοιχεία της σχολής, για να τη δίνετε σε αθλητές.</li></ul>
     <h4>2. Κατάσταση</h4><ul>
     <li>Μία γραμμή ανά αθλητή με την ένδειξη: <span class="badge b-ok">Ενεργή</span> <span class="badge b-warn">Λήγει</span>
       <span class="badge b-bad">Ληγμένη</span> <span class="badge b-muted">Χωρίς</span> <span class="badge b-info">Πάγωμα</span>, και κόκκινο «οφειλή» αν χρωστάει.</li>
@@ -669,20 +669,20 @@ const HELP = {
     <li><b>Τραυματισμός ή διακοπές:</b> πατήστε τον αθλητή → Πάγωμα. Όταν επιστρέψει, Ξεπάγωμα: η λήξη μετατίθεται όσες μέρες έλειψε.</li>
     <li><b>Μεμονωμένη προπόνηση:</b> καταγράφεται από τις Παρουσίες και εμφανίζεται εδώ ως συνδρομή 1 επίσκεψης.</li></ul>
     <h4>3. Πληρωμές</h4><ul><li>Όλες οι εισπράξεις ανά μήνα και ανά τρόπο (μετρητά, κάρτα, IRIS…). Με τα βελάκια αλλάζετε μήνα.</li>
-    <li>Η εφαρμογή καταγράφει μόνο. Η απόδειξη εκδίδεται από το σύστημα τιμολόγησης του γυμναστηρίου.</li></ul>
+    <li>Η εφαρμογή καταγράφει μόνο. Η απόδειξη εκδίδεται από το σύστημα τιμολόγησης της σχολής.</li></ul>
     <p class="small muted">Οι προπονητές δεν βλέπουν αυτή την ενότητα. Βλέπουν μόνο αν η συνδρομή είναι ενεργή ή ληγμένη.</p>`],
   mysub: ['Η συνδρομή μου', `<ul><li>Μέχρι πότε ισχύει η συνδρομή σας ή πόσες επισκέψεις σας απομένουν.</li>
     <li>Οι πληρωμές σας. Αν υπάρχει υπόλοιπο, εμφανίζεται με κόκκινο.</li>
-    <li>Για ανανέωση ή πάγωμα επικοινωνήστε με το γυμναστήριο.</li></ul>`],
+    <li>Για ανανέωση ή πάγωμα επικοινωνήστε με τη σχολή.</li></ul>`],
   members: ['Μέλη', `<h4>Καρτέλες</h4><ul><li><b>Ενεργά:</b> όλοι, αθλητές και προσωπικό.</li><li><b>Αθλητές / Προπονητές:</b> μόνο αυτή η ομάδα.</li>
     <li><b>Χωρίς λογαριασμό:</b> όσοι δεν έχουν μπει ακόμα στην εφαρμογή. Δεν βλέπουν το πρόγραμμά τους στο κινητό, γι' αυτό από εδώ το τυπώνετε σε χαρτί με το 🖨.</li>
     <li><b>Ανενεργά:</b> μέλη που σταμάτησαν. Δεν χρεώνονται και δεν χάνεται το ιστορικό τους.</li></ul>
-    <h4>Νέο μέλος</h4><p>Γράψτε όνομα και email. Το μέλος φτιάχνει λογαριασμό στην αρχική σελίδα της εφαρμογής με <b>το ίδιο email</b> και συνδέεται αυτόματα με το γυμναστήριο.</p>
+    <h4>Νέο μέλος</h4><p>Γράψτε όνομα και email. Το μέλος φτιάχνει λογαριασμό στην αρχική σελίδα της εφαρμογής με <b>το ίδιο email</b> και συνδέεται αυτόματα με τη σχολή.</p>
     <h4>Σημειώσεις για τον προπονητή</h4><p>Ό,τι πρέπει να ξέρει όποιος τον προπονεί: εμπειρία, τραυματισμοί, περιορισμοί, ώρες που μπορεί. Φαίνονται στη λίστα μελών και με πορτοκαλί πλαίσιο στη σελίδα του αθλητή.
       Ο αθλητής δεν τα βλέπει στην εφαρμογή.</p>`],
   exercises: ['Ασκήσεις', `<ul><li><b>Δικά μου:</b> οι ασκήσεις που μπαίνουν στα προγράμματα. Εμφανίζονται μόνο οι ενεργές· οι υπόλοιπες στο φίλτρο «Ανενεργές».</li>
     <li>Με το <b>⋯</b> δίπλα σε μια άσκηση: <b>Απενεργοποίηση</b> (κρύβεται, το ιστορικό μένει) ή <b>Διαγραφή</b>. Η διαγραφή γίνεται μόνο αν η άσκηση δεν υπάρχει σε κανένα πρόγραμμα ή προπόνηση.</li>
-    <li><b>Όλα:</b> έτοιμες ασκήσεις με κινούμενο σκίτσο. Πατήστε + για να μπει στο γυμναστήριο.</li>
+    <li><b>Όλα:</b> έτοιμες ασκήσεις με κινούμενο σκίτσο. Πατήστε + για να μπει στη σχολή.</li>
     <li><b>Νέα:</b> δική σας άσκηση, π.χ. για ένα ειδικό μηχάνημα.</li>
     <li>Πατήστε το σκίτσο για να δείτε την κίνηση.</li>
     <li>Το κουμπί κάμερας θα φτιάχνει ασκήσεις από φωτογραφία μηχανήματος (σύντομα).</li></ul>`],
@@ -691,7 +691,7 @@ const HELP = {
     <li><b>Οι φίλοι μου:</b> γράψτε το email μιας άλλης σχολής και στείλτε της την πρόσκληση. Όταν ενεργοποιηθεί και πληρώσει τον πρώτο μήνα, κερδίζετε 1 μήνα πάγιο δωρεάν.</li>
     <li><b>Συνδρομές:</b> αν ένας αθλητής με ληγμένη συνδρομή απλώς σημειώνεται ή δεν μπορεί να καταγράψει προπόνηση, και πόσες μέρες πριν τη λήξη εμφανίζεται «Λήγει σύντομα».</li>
     <li><b>Κρατήσεις:</b> μέχρι πόσες ώρες πριν ακυρώνει ο αθλητής, πόσες μέρες μπροστά κλείνει θέση, και αν χρειάζεται ενεργή συνδρομή.</li>
-    <li><b>Στοιχεία γυμναστηρίου:</b> διεύθυνση, τηλέφωνο, email και ιστοσελίδα εμφανίζονται στις εκτυπώσεις, π.χ. στα πακέτα συνδρομών.</li>
+    <li><b>Στοιχεία σχολής:</b> διεύθυνση, τηλέφωνο, email και ιστοσελίδα εμφανίζονται στις εκτυπώσεις, π.χ. στα πακέτα συνδρομών.</li>
     <li>Το χρώμα της εφαρμογής το ορίζει η Omnisoft. Φωτεινή ή σκοτεινή εμφάνιση ακολουθεί τη ρύθμιση της συσκευής.</li></ul>`]
 };
 const help = k => `<button type="button" class="help" data-help="${k}" aria-label="Βοήθεια" title="Βοήθεια">?</button>`;
@@ -734,7 +734,7 @@ function shell() {
   app.innerHTML = `
     <header class="topbar"><div class="logo">${m && m.logo_url ? `<img src="${esc(m.logo_url)}" alt="">` : esc(ini)}</div>
       <div class="title grow">${esc(name)}<small>${esc(m ? m.full_name : st.user.email)} · ${esc(role)}</small></div>
-      ${st.memberships.length > 1 && st.memberships.some(isStaff) ? `<select id="gymSel" aria-label="Γυμναστήριο">${st.memberships.map(x =>
+      ${st.memberships.length > 1 && st.memberships.some(isStaff) ? `<select id="gymSel" aria-label="Σχολή">${st.memberships.map(x =>
         `<option value="${x.member_id}" ${x.member_id === m?.member_id ? 'selected' : ''}>${esc(x.gym_name)}</option>`).join('')}</select>` : ''}
       ${isStaff(m) && m.is_athlete && m.gym_status === 'active' ? `<button class="icon-btn" id="meBtn" title="Η προπόνησή μου" aria-label="Η προπόνησή μου">${icon('user')}</button>` : ''}
       <button class="icon-btn" id="logout" title="Αποσύνδεση" aria-label="Αποσύνδεση">${icon('logout')}</button></header>
@@ -829,12 +829,13 @@ function groupBy(arr, fn) { const m = new Map(); arr.forEach(x => { const k = fn
 // =====================================================================
 routes.home = async view => {
   const g = st.cur.gym_id, owner = st.cur.is_owner, cls = has('classes'), trn = has('training'), msg = has('messages');
-  const hidden = new Set(st.user.user_metadata?.home_hidden || JSON.parse(store.get('home_hidden') || '[]'));
+  // Προεπιλογή (όσοι δεν έχουν αλλάξει τίποτα στο ⚙): κρυφή η «Πληρότητα τμημάτων» για πιο απλή Αρχική
+  const hidden = new Set(st.user.user_metadata?.home_hidden || JSON.parse(store.get('home_hidden') || 'null') || ['week']);
   const on = k => !hidden.has(k);
   const HOME_CARDS = [owner && ['setup', 'Οδηγός πρώτων βημάτων'], ['kpi', 'Αριθμοί ημέρας'], ['att', 'Κουμπί «Παρουσίες»'], ['quick', 'Γρήγορες ενέργειες'],
     cls && ['next', 'Επόμενα τμήματα ανά δραστηριότητα'], cls && ['today', 'Τμήματα σήμερα'], ['pain', 'Αξιολογήσεις & πόνος'],
     ['sub', 'Συνδρομές που λήγουν'], owner && ['debt', 'Οφειλές'], ['away', 'Αθλητές που χάνονται'], ['bday', 'Γενέθλια'], ['names', 'Εορτολόγιο'],
-    trn && ['prog', 'Νέο πρόγραμμα'], trn && ['hard', 'Δυσκολεύονται'], cls && ['week', 'Πληρότητα τμημάτων (7 ημέρες)']].filter(Boolean);
+    trn && ['prog', 'Νέο πρόγραμμα'], cls && ['week', 'Πληρότητα τμημάτων (7 ημέρες)']].filter(Boolean);
   const QA = [['newm', 'Μέλος', 'plus'], owner && ['pay', 'Πληρωμή', 'euro'], msg && ['ann', 'Ανακοίνωση', 'send'], ['qr', 'QR', 'qr']].filter(Boolean);
   const nk = owner ? 4 : 3, sk = '<div class="skel-card"><i></i><i></i><i></i></div>';
   // Σειρά καρτών: όπως την όρισε ο χρήστης (⚙), οι νέες/άγνωστες στη θέση τους από την προεπιλογή
@@ -963,7 +964,6 @@ routes.home = async view => {
         : 'Ενεργά: ' + (r.programs || []).map(p => p.name).join(', ')]),
       ...progSoon.map(r => { const left = progLeft(r), fb = firstBook[r.athlete_id];
         return [r, `Τελειώνει σύντομα · μένουν ${left} ${left === 1 ? 'προπόνηση' : 'προπονήσεις'}${fb ? ` · έρχεται ${whenS(fb.starts_at)} ${hhmm(fb.starts_at)}` : ''}`]; })]],
-    trn && ['hard', 'Δυσκολεύονται', 'alert', null]   // έρχονται μετά (athlete_flags)
   ].filter(Boolean);
   const open = new Set();
   const right = (k, r, extra) => k === 'prog' ? `<button class="btn small" data-np="${r.athlete_id}">${icon('plus', 'sm')}Πρόγραμμα</button>`
@@ -1028,13 +1028,6 @@ routes.home = async view => {
       <p class="tiny muted" style="margin:4px 0 0">Γεμάτα τμήματα: ίσως αξίζει δεύτερη ώρα. Άδεια: ίσως αλλαγή ώρας ή ανακοίνωση.</p></div>`;
   }
 
-  // ---------- Δυσκολεύονται: το πιο αργό, έρχεται τελευταίο ----------
-  if (trn && on('hard')) sb.rpc('athlete_flags', { p_gym: g }).then(({ data }) => {
-    const F = Object.fromEntries((data || []).map(x => [x.athlete_id, x]));
-    G0.find(x => x[0] === 'hard')[3] = rows.filter(r => F[r.athlete_id]?.n_decrease > 0)
-      .map(r => [r, `${F[r.athlete_id].n_decrease} ${F[r.athlete_id].n_decrease === 1 ? 'άσκηση' : 'ασκήσεις'} με λιγότερες επαναλήψεις`]);
-    draw();
-  });
 };
 // Οδηγός πρώτων βημάτων: τα βήματα (κοινά για την κάρτα στην Αρχική και τις Ρυθμίσεις → Αρχικές ρυθμίσεις)
 function setupSteps(U) {
@@ -1878,8 +1871,66 @@ routes.settings = async (view, arg) => {
   const B = b1[0] || {};
   const b0 = B.period_from && B.period_from < todayISO() ? await q(sb.rpc('billing_period', { p_ref: addDays(B.period_from, -1), p_gym: st.cur.gym_id })) : [];
   const P0 = (b0[0] && b0[0].period_from < B.period_from) ? b0[0] : null;
+  if (arg === 'info') SET_OPEN.add('info');
+  // Ενότητες που ανοιγοκλείνουν· όσες άνοιξε ο χρήστης μένουν ανοιχτές όσο είναι στην εφαρμογή
+  const sec = (k, title, sub, body, cls = '') => `<details class="card set-sec ${cls}" data-sec="${k}" ${SET_OPEN.has(k) ? 'open' : ''}>
+    <summary><div class="grow"><b>${title}</b><div class="tiny muted">${sub}</div></div>${icon('down', 'sm')}</summary><div class="set-body">${body}</div></details>`;
+  const save = '<button class="btn block" style="margin-top:4px">Αποθήκευση</button>';
   view.innerHTML = `<h1>Ρυθμίσεις ${help('settings')}</h1>
-    <div class="card"><h3>Χρέωση εφαρμογής</h3>
+    <div class="card row between nowrap"><div><h3 style="margin:0">${icon('flame', 'sm')} Αρχικές ρυθμίσεις</h3>
+      <p class="small muted" style="margin:4px 0 0">Τα βασικά βήματα για να ξεκινήσει η σχολή: στοιχεία, δραστηριότητες, ωράρια, πακέτα, αθλητές.</p></div>
+      <button class="btn secondary small" id="setupOpen">Άνοιγμα</button></div>
+    <form id="gf">
+    ${sec('info', 'Στοιχεία σχολής', 'Όνομα, τηλέφωνο, διεύθυνση, λογότυπο', `
+      <div class="logo-row"><div class="logo-prev" id="lgP">${g.logo_url ? `<img src="${esc(g.logo_url)}" alt="Λογότυπο">` : icon('camera')}</div>
+        <div class="grow"><b class="small">Λογότυπο</b><div class="tiny muted">Φαίνεται στις εκτυπώσεις και στα story των αθλητών.</div>
+          <div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn secondary small" id="lgU">${icon('camera', 'sm')}${g.logo_url ? 'Αλλαγή' : 'Ανέβασμα'}</button>
+          ${g.logo_url ? '<button type="button" class="btn ghost small danger-t" id="lgD">Αφαίρεση</button>' : ''}</div></div></div>
+      <input type="hidden" name="logo_url" value="${esc(g.logo_url || '')}">
+      <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>Όνομα</label><input name="name" value="${esc(g.name)}"></div>
+      <div class="field"><label>Πόλη</label><input name="city" value="${esc(g.city || '')}"></div>
+      <div class="field"><label>Τηλέφωνο</label><input name="phone" value="${esc(g.phone || '')}"></div>
+      <div class="field"><label>Διεύθυνση</label><input name="address" value="${esc(g.address || '')}" placeholder="οδός, αριθμός"></div>
+      <div class="field"><label>Email επικοινωνίας</label><input name="email" type="email" value="${esc(g.email || '')}"></div>
+      <div class="field"><label>Ιστοσελίδα / Instagram</label><input name="website" value="${esc(g.website || '')}" placeholder="π.χ. instagram.com/…"></div></div>
+      <p class="tiny muted" style="margin:0 0 10px">Εμφανίζονται στις εκτυπώσεις (πακέτα, προγράμματα).</p>${save}`)}
+    ${sec('subs', 'Συνδρομές', 'Ληγμένες συνδρομές, ειδοποίηση λήξης', `<div class="form-grid">
+        <div class="field"><label>Ληγμένη συνδρομή ή οφειλή</label><select name="expired_policy">
+          <option value="warn" ${g.expired_policy !== 'block' ? 'selected' : ''}>Μόνο σήμανση</option>
+          <option value="block" ${g.expired_policy === 'block' ? 'selected' : ''}>Ο αθλητής δεν καταγράφει προπόνηση</option></select></div>
+        <div class="field"><label>Ειδοποίηση «λήγει» πριν από (ημέρες)</label><input name="expiring_days" type="number" min="1" value="${g.expiring_days ?? 7}"></div></div>
+      <p class="tiny muted" style="margin:0 0 10px">Ο αθλητής παίρνει και ειδοποίηση στο κινητό 3 ημέρες πριν λήξει η συνδρομή (ή όταν του μένει 1 επίσκεψη), αν έχει ενεργοποιήσει τις ειδοποιήσεις.</p>${save}`)}
+    ${sec('book', 'Κρατήσεις τμημάτων', 'Ακυρώσεις, πόσες ημέρες μπροστά', `<div class="form-grid">
+        <div class="field"><label>Ακύρωση από τον αθλητή έως (ώρες πριν)</label><input name="cancel_hours" type="number" min="0" value="${g.cancel_hours ?? 2}"></div>
+        <div class="field"><label>Δωρεάν εκπρόθεσμες ακυρώσεις τον μήνα</label><input name="free_late_cancels" type="number" min="0" max="31" value="${g.free_late_cancels ?? 0}"></div>
+        <div class="field"><label>Κρατήσεις έως (ημέρες μπροστά)</label><input name="book_ahead_days" type="number" min="1" max="60" value="${g.book_ahead_days ?? 14}"></div></div>
+      <p class="tiny muted" style="margin:0 0 10px">Ακύρωση μετά το όριο ωρών: χρεώνεται επίσκεψη, εκτός από τις δωρεάν του μήνα. Ο προπονητής επιλέγει πάντα αν θα χρεώσει. Ο αθλητής παίρνει ειδοποίηση στο κινητό 1 ώρα πριν από κάθε κράτηση.</p>
+      <label class="check" style="margin:4px 0 14px"><input type="checkbox" name="booking_requires_sub" ${g.booking_requires_sub !== false ? 'checked' : ''}>Κράτηση μόνο με ενεργή συνδρομή</label>${save}`)}
+    ${sec('home', 'Αρχική σελίδα', 'Πότε «χάνεται» ένας αθλητής, πότε θέλει νέο πρόγραμμα', `<div class="form-grid">
+        <div class="field"><label>«Χάνεται» όταν λείπει πάνω από (ημέρες)</label><input name="away_days" type="number" min="3" max="90" value="${g.away_days ?? 10}"></div>
+        <div class="field"><label>Νέο πρόγραμμα μετά από (εβδομάδες)</label><input name="program_weeks" type="number" min="1" max="26" value="${g.program_weeks ?? 4}"></div>
+        <div class="field"><label>«Τελειώνει σύντομα» όταν μένουν (προπονήσεις)</label><input name="program_soon" type="number" min="1" max="10" value="${g.program_soon ?? 2}"></div></div>
+      <p class="tiny muted" style="margin:0 0 10px">Όσοι τελειώνουν σύντομα φαίνονται στο «Νέο πρόγραμμα» με το πότε έρχονται, και με 📋 στα επόμενα τμήματα, για να ετοιμάσετε πρόγραμμα από πριν.
+        Ποιες κάρτες φαίνονται στην Αρχική το αλλάζετε από το ⚙ πάνω δεξιά στην Αρχική.</p>${save}`)}
+    </form>
+    ${sec('feat', 'Δυνατότητες', 'Τι εμφανίζεται στα μενού', `
+      <p class="small muted" style="margin:0 0 6px">Κλείστε ό,τι δεν χρησιμοποιείτε και θα κρυφτεί από τα μενού, για εσάς και για τους αθλητές.</p>
+      <div class="rows">${FEATURES.map(f => { const ok = TIER_RANK[g.tier] >= TIER_RANK[f.t];
+        return `<div class="mrow" style="cursor:default"><div class="grow"><b>${esc(f.l)}</b>${ok ? '' : ` <span class="badge b-muted">${icon('lock', 'sm')}${TIERS[f.t]}</span>`}
+          <div class="tiny muted">${esc(f.d)}</div>${f.k === 'shop' && ok ? `<a class="small" href="#/shop">Διαχείριση προϊόντων →</a>` : ''}</div>
+          <label class="switch"><input type="checkbox" data-feat="${f.k}" ${ok && (g.features || {})[f.k] !== false ? 'checked' : ''} ${ok ? '' : 'disabled'}><i></i></label></div>`; }).join('')}</div>
+      ${g.tier !== 'pro' ? `<p class="tiny muted" style="margin:8px 0 0">Για αναβάθμιση πακέτου στείλτε μας μήνυμα από τα Μηνύματα → Υποστήριξη.</p>` : ''}`)}
+    <div class="card row between nowrap"><div><h3 style="margin:0">QR εγγραφής αθλητών</h3>
+      <p class="small muted" style="margin:4px 0 0">Ο αθλητής σκανάρει, φτιάχνει λογαριασμό και μπαίνει κατευθείαν στη σχολή.</p></div>
+      <button class="btn secondary small" id="jqS">${icon('qr', 'sm')}Εμφάνιση</button></div>
+    ${sec('friends', `${icon('gift', 'sm')} Οι φίλοι μου`, 'Σύστησε την εφαρμογή, κέρδισε 1 μήνα πάγιο', `
+      <p class="small muted" style="margin:0 0 10px">Σύστησε την εφαρμογή σε άλλη σχολή: γράψε το email του ιδιοκτήτη και του στέλνουμε πρόσκληση. Όταν ενεργοποιηθεί και πληρώσει τον πρώτο της μήνα,
+        κερδίζεις <b>1 μήνα πάγιο δωρεάν</b> (η χρέωση ανά αθλητή μένει). Ισχύει για νέες σχολές: αν ο φίλος γράφτηκε ήδη, μέχρι 30 ημέρες από την εγγραφή του.</p>
+      <form class="row nowrap" id="frF"><input name="email" type="email" required placeholder="email φίλου" class="grow" inputmode="email"><button class="btn">${icon('send', 'sm')}Πρόσκληση</button></form>
+      <div id="frL" style="margin-top:10px"></div>
+      <p class="tiny" style="margin:8px 0 0"><button type="button" class="link-btn" id="frLink">${icon('qr', 'sm')} Ο σύνδεσμος πρόσκλησής μου</button></p>`)}
+    ${sec('bill', 'Χρέωση εφαρμογής', `${money(B.amount || 0)} τρέχουσα περίοδος · ${B.active_athletes ?? 0} ενεργοί αθλητές`, `
       ${g.plan === 'trial' ? `<p class="small"><span class="badge b-info">Δοκιμαστική περίοδος</span> έως ${fmtDate(g.paid_until)} · χωρίς χρέωση</p>` :
         g.plan === 'free' ? '<p class="small"><span class="badge b-ok">Δωρεάν</span></p>' : ''}
       <div class="kpis" style="margin:10px 0"><div class="kpi accent"><b>${money(B.amount || 0)}</b><span>τρέχουσα περίοδος (μέχρι σήμερα)</span></div>
@@ -1887,57 +1938,33 @@ routes.settings = async (view, arg) => {
         ${P0 ? `<div class="kpi"><b>${money(P0.amount)}</b><span>προηγούμενη · ${P0.active_athletes} αθλητές</span></div>` : ''}</div>
       ${B.referral_free ? `<p class="small" style="margin:0 0 6px"><span class="badge b-ok">${icon('gift', 'sm')}Δώρο σύστασης</span> Σε αυτή την περίοδο το πάγιο είναι 0 €.</p>` : ''}
       <p class="small muted" style="margin:0">Πακέτο <b>${TIERS[g.tier] || g.tier}</b> · περίοδος ${fmtDate(B.period_from)} – ${fmtDate(addDays(B.period_to || todayISO(), -1))}. ${billRule(B)}
-        Ενεργός είναι όποιος έχει έστω μία παρουσία μέσα στην περίοδο. Τιμές χωρίς ΦΠΑ.</p></div>
-    <div class="card row between nowrap"><div><h3 style="margin:0">${icon('flame', 'sm')} Αρχικές ρυθμίσεις</h3>
-      <p class="small muted" style="margin:4px 0 0">Τα βασικά βήματα για να ξεκινήσει η σχολή: στοιχεία, δραστηριότητες, ωράρια, πακέτα, αθλητές.</p></div>
-      <button class="btn secondary small" id="setupOpen">Άνοιγμα</button></div>
-    <div class="card"><h3>Δυνατότητες</h3>
-      <p class="small muted" style="margin:4px 0 6px">Κλείστε ό,τι δεν χρησιμοποιείτε και θα κρυφτεί από τα μενού, για εσάς και για τους αθλητές.</p>
-      <div class="rows">${FEATURES.map(f => { const ok = TIER_RANK[g.tier] >= TIER_RANK[f.t];
-        return `<div class="mrow" style="cursor:default"><div class="grow"><b>${esc(f.l)}</b>${ok ? '' : ` <span class="badge b-muted">${icon('lock', 'sm')}${TIERS[f.t]}</span>`}
-          <div class="tiny muted">${esc(f.d)}</div>${f.k === 'shop' && ok ? `<a class="small" href="#/shop">Διαχείριση προϊόντων →</a>` : ''}</div>
-          <label class="switch"><input type="checkbox" data-feat="${f.k}" ${ok && (g.features || {})[f.k] !== false ? 'checked' : ''} ${ok ? '' : 'disabled'}><i></i></label></div>`; }).join('')}</div>
-      ${g.tier !== 'pro' ? `<p class="tiny muted" style="margin:8px 0 0">Για αναβάθμιση πακέτου στείλτε μας μήνυμα από τα Μηνύματα → Υποστήριξη.</p>` : ''}</div>
-    <div class="card" id="friends"><h3>${icon('gift', 'sm')} Οι φίλοι μου</h3>
-      <p class="small muted" style="margin:4px 0 10px">Σύστησε την εφαρμογή σε άλλη σχολή: γράψε το email του ιδιοκτήτη και του στέλνουμε πρόσκληση. Όταν ενεργοποιηθεί και πληρώσει τον πρώτο της μήνα,
-        κερδίζεις <b>1 μήνα πάγιο δωρεάν</b> (η χρέωση ανά αθλητή μένει). Ισχύει για νέες σχολές: αν ο φίλος γράφτηκε ήδη, μέχρι 30 ημέρες από την εγγραφή του.</p>
-      <form class="row nowrap" id="frF"><input name="email" type="email" required placeholder="email φίλου" class="grow" inputmode="email"><button class="btn">${icon('send', 'sm')}Πρόσκληση</button></form>
-      <div id="frL" style="margin-top:10px"></div>
-      <p class="tiny" style="margin:8px 0 0"><button type="button" class="link-btn" id="frLink">${icon('qr', 'sm')} Ο σύνδεσμος πρόσκλησής μου</button></p></div>
-    <div class="card row between nowrap"><div><h3 style="margin:0">QR εγγραφής αθλητών</h3>
-      <p class="small muted" style="margin:4px 0 0">Ο αθλητής σκανάρει, φτιάχνει λογαριασμό και μπαίνει κατευθείαν στο γυμναστήριο.</p></div>
-      <button class="btn secondary small" id="jqS">${icon('qr', 'sm')}Εμφάνιση</button></div>
-    <form class="card" id="gf"><h3>Στοιχεία σχολής</h3><div class="form-grid" style="margin-top:10px">
-      <div class="field"><label>Όνομα</label><input name="name" value="${esc(g.name)}"></div>
-      <div class="field"><label>Πόλη</label><input name="city" value="${esc(g.city || '')}"></div>
-      <div class="field"><label>Τηλέφωνο</label><input name="phone" value="${esc(g.phone || '')}"></div>
-      <div class="field"><label>Διεύθυνση</label><input name="address" value="${esc(g.address || '')}" placeholder="οδός, αριθμός"></div>
-      <div class="field"><label>Email επικοινωνίας</label><input name="email" type="email" value="${esc(g.email || '')}"></div>
-      <div class="field"><label>Ιστοσελίδα / Instagram</label><input name="website" value="${esc(g.website || '')}" placeholder="π.χ. instagram.com/…"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Εμφανίζονται στις εκτυπώσεις (πακέτα, προγράμματα).</p>
-      <div class="field"><label>Λογότυπο (σύνδεσμος εικόνας)</label><input name="logo_url" value="${esc(g.logo_url || '')}" placeholder="https://…"></div>
-      <h3 style="margin-top:8px">Συνδρομές</h3><div class="form-grid" style="margin-top:8px">
-        <div class="field"><label>Ληγμένη συνδρομή ή οφειλή</label><select name="expired_policy">
-          <option value="warn" ${g.expired_policy !== 'block' ? 'selected' : ''}>Μόνο σήμανση</option>
-          <option value="block" ${g.expired_policy === 'block' ? 'selected' : ''}>Ο αθλητής δεν καταγράφει προπόνηση</option></select></div>
-        <div class="field"><label>Ειδοποίηση «λήγει» πριν από (ημέρες)</label><input name="expiring_days" type="number" min="1" value="${g.expiring_days ?? 7}"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Ο αθλητής παίρνει και ειδοποίηση στο κινητό 3 ημέρες πριν λήξει η συνδρομή (ή όταν του μένει 1 επίσκεψη), αν έχει ενεργοποιήσει τις ειδοποιήσεις.</p>
-      <h3 style="margin-top:8px">Αρχική σελίδα</h3><div class="form-grid" style="margin-top:8px">
-        <div class="field"><label>«Χάνεται» όταν λείπει πάνω από (ημέρες)</label><input name="away_days" type="number" min="3" max="90" value="${g.away_days ?? 10}"></div>
-        <div class="field"><label>Νέο πρόγραμμα μετά από (εβδομάδες)</label><input name="program_weeks" type="number" min="1" max="26" value="${g.program_weeks ?? 4}"></div>
-        <div class="field"><label>«Τελειώνει σύντομα» όταν μένουν (προπονήσεις)</label><input name="program_soon" type="number" min="1" max="10" value="${g.program_soon ?? 2}"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Όσοι τελειώνουν σύντομα φαίνονται στο «Νέο πρόγραμμα» με το πότε έρχονται, και με 📋 στα επόμενα τμήματα, για να ετοιμάσετε πρόγραμμα από πριν.</p>
-      <h3 style="margin-top:8px">Κρατήσεις τμημάτων</h3><div class="form-grid" style="margin-top:8px">
-        <div class="field"><label>Ακύρωση από τον αθλητή έως (ώρες πριν)</label><input name="cancel_hours" type="number" min="0" value="${g.cancel_hours ?? 2}"></div>
-        <div class="field"><label>Δωρεάν εκπρόθεσμες ακυρώσεις τον μήνα</label><input name="free_late_cancels" type="number" min="0" max="31" value="${g.free_late_cancels ?? 0}"></div>
-        <div class="field"><label>Κρατήσεις έως (ημέρες μπροστά)</label><input name="book_ahead_days" type="number" min="1" max="60" value="${g.book_ahead_days ?? 14}"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Ακύρωση μετά το όριο ωρών: χρεώνεται επίσκεψη, εκτός από τις δωρεάν του μήνα. Ο προπονητής επιλέγει πάντα αν θα χρεώσει.</p>
-      <label class="check" style="margin:4px 0 14px"><input type="checkbox" name="booking_requires_sub" ${g.booking_requires_sub !== false ? 'checked' : ''}>Κράτηση μόνο με ενεργή συνδρομή</label>
-      <button class="btn block">Αποθήκευση</button></form>
+        Ενεργός είναι όποιος έχει έστω μία παρουσία μέσα στην περίοδο. Τιμές χωρίς ΦΠΑ.</p>`)}
     <div class="card small muted">${icon('trend', 'sm')} Οι προτάσεις κιλών ρυθμίζονται ανά άσκηση μέσα στο πρόγραμμα (Αυτόματα / Σταθερά).</div>`;
+  $$('details.set-sec', view).forEach(d => d.addEventListener('toggle', () => d.open ? SET_OPEN.add(d.dataset.sec) : SET_OPEN.delete(d.dataset.sec)));
   $('#jqS').onclick = joinQrSheet;
   $('#setupOpen').onclick = setupSheet;
-  if (arg === 'info') setTimeout(() => { const f = $('#gf'); if (f) window.scrollTo({ top: f.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' }); $('#gf input[name=phone]')?.focus({ preventScroll: true }); }, 50);
+  if (arg === 'info') setTimeout(() => { const f = $('[data-sec="info"]'); if (f) window.scrollTo({ top: f.getBoundingClientRect().top + window.scrollY - 70, behavior: 'smooth' }); $('#gf input[name=phone]')?.focus({ preventScroll: true }); }, 50);
+  // Λογότυπο: ανέβασμα από το κινητό (τετράγωνο έως 512px, PNG για να κρατά τη διαφάνεια)
+  $('#lgU').onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => { const file = inp.files[0]; if (!file) return;
+      try { toast('Ανέβασμα λογότυπου…');
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+        const sc = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+        const path = `${g.id}/brand/logo-${Date.now().toString(36)}.png`;
+        const up = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/png', upsert: false });
+        if (up.error) throw up.error;
+        const url = sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+        await q(sb.from('gyms').update({ logo_url: url }).eq('id', g.id));
+        const old = g.logo_url || '', i0 = old.indexOf('/photos/');
+        if (i0 > 0 && old.includes(`/${g.id}/brand/`)) sb.storage.from('photos').remove([old.slice(i0 + 8)]).catch(() => {});
+        toast('Το λογότυπο αποθηκεύτηκε'); SET_OPEN.add('info'); await loadMe(); shell(); route();
+      } catch (e) { toast('Δεν ανέβηκε το λογότυπο' + (e?.message ? ': ' + e.message : ''), true); } };
+    inp.click(); };
+  if ($('#lgD')) $('#lgD').onclick = () => confirmSheet('Αφαίρεση λογότυπου', 'Το λογότυπο θα φύγει από τις εκτυπώσεις και τα story.', 'Αφαίρεση', async () => {
+    await q(sb.from('gyms').update({ logo_url: null }).eq('id', g.id)); SET_OPEN.add('info'); await loadMe(); shell(); route(); }, true);
   $$('[data-feat]', view).forEach(c => c.onchange = async () => {
     const feats = { ...(g.features || {}) }; if (c.checked) delete feats[c.dataset.feat]; else feats[c.dataset.feat] = false;
     try { await q(sb.from('gyms').update({ features: feats }).eq('id', g.id)); g.features = feats; st.cur.features = feats;
@@ -1950,8 +1977,9 @@ routes.settings = async (view, arg) => {
     upd.expired_policy = f.expired_policy.value; upd.expiring_days = num(f.expiring_days.value) || 7;
     upd.away_days = Math.min(90, Math.max(3, num(f.away_days.value) || 10)); upd.program_weeks = Math.min(26, Math.max(1, num(f.program_weeks.value) || 4)); upd.program_soon = Math.min(10, Math.max(1, num(f.program_soon.value) || 2));
     upd.cancel_hours = num(f.cancel_hours.value) ?? 2; upd.free_late_cancels = num(f.free_late_cancels.value) ?? 0; upd.book_ahead_days = num(f.book_ahead_days.value) || 14; upd.booking_requires_sub = f.booking_requires_sub.checked;
-    await q(sb.from('gyms').update(upd).eq('id', g.id)); toast('Αποθηκεύτηκε'); await loadMe(); shell(); route(); };
+    await q(sb.from('gyms').update(upd).eq('id', g.id)); toast('Αποθηκεύτηκε'); const y = window.scrollY; await loadMe(); shell(); await route(); window.scrollTo(0, y); };
 };
+const SET_OPEN = new Set();
 
 // =====================================================================
 // Καταγραφή προπόνησης (αθλητής ή προπονητής για λογαριασμό του)
@@ -2380,7 +2408,7 @@ routes.me = async view => {
   const bal = ms.filter(m => m.status !== 'cancelled').reduce((a, m) => a + +m.price, 0) - pays.reduce((a, x) => a + +x.amount, 0);
   const debt = bal > 0.009 ? ` <span class="badge b-bad">υπόλοιπο ${money(bal)}</span>` : '';
   const first = (st.cur.full_name || '').split(/\s+/)[0];
-  const sub = !cur ? '' : !valid ? `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit"><span class="badge ${SUB.expired[0]}">${cur.status === 'frozen' ? 'Σε πάγωμα' : 'Η συνδρομή έληξε'}</span><span class="grow small muted">Επικοινώνησε με το γυμναστήριο</span>${debt}${icon('right', 'sm')}</a>`
+  const sub = !cur ? '' : !valid ? `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit"><span class="badge ${SUB.expired[0]}">${cur.status === 'frozen' ? 'Σε πάγωμα' : 'Η συνδρομή έληξε'}</span><span class="grow small muted">Επικοινώνησε με τη σχολή</span>${debt}${icon('right', 'sm')}</a>`
     : `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit">${icon('wallet', 'sm')}<span class="grow small">${esc(cur.plan_name)} · ${cur.kind === 'visits' ? `${cur.visits_total - cur.visits_used} επισκέψεις` : cur.end_date ? 'έως ' + fmtDate(cur.end_date) : ''}</span>${debt}${icon('right', 'sm')}</a>`;
   view.innerHTML = `<h1>Γεια σου${first ? ' ' + esc(first) : ''}!</h1>
     <div class="home-big">${has('training') ? `
@@ -3534,7 +3562,7 @@ const SUBS = {
         <button class="kpi" data-kf="debt"><b style="color:${debt ? 'var(--bad)' : 'inherit'}">${money(debt)}</b><span>οφειλές</span></button>
         <button class="kpi" data-kf="act"><b>${cnt('active') + cnt('expiring')}</b><span>ενεργές</span></button>
         <button class="kpi" data-kf="gone"><b style="color:${cnt('expired') ? 'var(--bad)' : 'inherit'}">${cnt('expired') + cnt('none')}</b><span>ληγμένες / χωρίς</span></button></div>
-      ${!D.plans.length ? `<div class="card" style="border-color:var(--warn-line);background:var(--warn-soft)">Ορίστε πρώτα τα <a href="#/plans">πακέτα</a> του γυμναστηρίου.</div>` : ''}
+      ${!D.plans.length ? `<div class="card" style="border-color:var(--warn-line);background:var(--warn-soft)">Ορίστε πρώτα τα <a href="#/plans">πακέτα</a> της σχολής.</div>` : ''}
       <div class="row nowrap" style="gap:8px;margin-bottom:10px"><div class="search grow" style="margin:0">${icon('search', 'sm')}<input id="q" placeholder="Αναζήτηση αθλητή"></div><span id="fxB" class="fxb"></span></div>
       <div class="chips" id="flt">${[['all', 'Όλοι', D.members.length, 'b-muted'], ['expiring', 'Λήγουν', cnt('expiring'), 'b-warn'],
         ['expired', 'Ληγμένες', cnt('expired'), 'b-bad'], ['debt', 'Οφειλή', D.members.filter(m => D.bal[m.id] > 0.009).length, 'b-bad'],
@@ -3642,7 +3670,7 @@ const SUBS = {
         <div class="field"><label>Τρόπος</label><select name="method">${Object.entries(METHOD).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
         <div class="field"><label>Ημερομηνία</label>${dateField('pdate', todayISO())}</div></div>
       <div class="field"><label>Σημείωση</label><input name="notes"></div>
-      <p class="tiny muted">Η εφαρμογή καταγράφει την πληρωμή. Η απόδειξη εκδίδεται από το σύστημα τιμολόγησης του γυμναστηρίου.</p>
+      <p class="tiny muted">Η εφαρμογή καταγράφει την πληρωμή. Η απόδειξη εκδίδεται από το σύστημα τιμολόγησης της σχολής.</p>
       <button class="btn block">Καταχώρηση πληρωμής</button></form>`, (el, close) => {
       bindDate('pdate');
       $('#pf', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
@@ -3803,7 +3831,7 @@ async function printPlans(plans) {
   const [g, ct] = await Promise.all([q(sb.from('gyms').select('*').eq('id', st.cur.gym_id).single()),
     q(sb.from('class_types').select('name, dropin_price').eq('gym_id', st.cur.gym_id).eq('active', true).order('name')), loadQR().catch(() => {})]);
   const drop = ct.filter(t => t.dropin_price != null);
-  sheet('Εκτύπωση πακέτων', `<p class="small muted" style="margin-top:0">Σελίδα A4 με τα ενεργά πακέτα και τα στοιχεία του γυμναστηρίου
+  sheet('Εκτύπωση πακέτων', `<p class="small muted" style="margin-top:0">Σελίδα A4 με τα ενεργά πακέτα και τα στοιχεία της σχολής
       (από τις Ρυθμίσεις). Για να μη φαίνεται κάποιο πακέτο, κάντε το ανενεργό.</p>
     ${drop.length ? '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="ppD" checked>Τιμές μεμονωμένης προπόνησης ανά τμήμα</label>' : ''}
     ${window.qrcode && g.join_code && g.join_enabled ? '<label class="check" style="margin-bottom:10px"><input type="checkbox" id="ppQ" checked>QR εγγραφής στην εφαρμογή</label>' : ''}
@@ -3863,10 +3891,10 @@ routes.card = async view => {
           <div class="meter" style="margin:6px 0 8px"><i style="width:${100 * (cur.visits_total - cur.visits_used) / cur.visits_total}%;background:var(--brand)"></i></div>` : ''}
         ${cur.end_date ? `<div class="small">Ισχύει ${fmtDate(cur.start_date)} – <b>${fmtDate(cur.end_date)}</b>${left != null && left >= 0 ? ` · απομένουν ${left} ημέρες` : ''}</div>` : ''}
         ${cur.status === 'frozen' ? `<p class="small">Σε πάγωμα από ${fmtDate(cur.frozen_from)}. Η λήξη θα μετατεθεί.</p>` : ''}`
-      : '<p class="muted">Δεν υπάρχει συνδρομή. Επικοινωνήστε με το γυμναστήριο.</p>'}
+      : '<p class="muted">Δεν υπάρχει συνδρομή. Επικοινωνήστε με τη σχολή.</p>'}
       </div>
     ${bal > 0.009 ? `<div class="card row between nowrap" style="border-color:var(--b-bad);background:var(--bad-soft)">
-      <div><b>Υπόλοιπο προς εξόφληση</b><div class="small muted">Εξοφλείται στο γυμναστήριο</div></div>
+      <div><b>Υπόλοιπο προς εξόφληση</b><div class="small muted">Εξοφλείται στη σχολή</div></div>
       <span style="font-size:26px;font-weight:800;color:var(--bad)">${money(bal)}</span></div>` : ''}
     ${plans.length ? `<h2>Πακέτα σχολής</h2><div class="card" style="padding:4px 14px">${plans.map((p, i) => `<div class="row nowrap" style="padding:12px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
       <div class="grow" style="min-width:0"><b>${esc(p.name)}</b><div class="small muted">${pDur(p)}${p.weekly_limit ? ` · ${p.weekly_limit}×/εβδ.` : ''}</div>
@@ -4144,7 +4172,7 @@ routes.messages = async (view, arg = '') => {
   if (arg.startsWith('thread-') || arg.startsWith('with-')) return msgThread(view, arg);
   if (arg.startsWith('ticket-')) return supportThread(view, arg.slice(7), '#/messages/support');
   const segs = staff ? [['chats', 'Συνομιλίες'], ['ann', 'Ανακοινώσεις'], ...(owner ? [['support', 'Υποστήριξη']] : [])]
-                     : [['chat', 'Με το γυμναστήριο'], ['ann', 'Ανακοινώσεις']];
+                     : [['chat', 'Με τη σχολή'], ['ann', 'Ανακοινώσεις']];
   const u = st.unread || {};
   let sub = segs.some(s => s[0] === arg) ? arg : (staff ? segs[0][0] : (u.announcements && !u.threads ? 'ann' : 'chat'));
   if (!staff && sub === 'chat') return msgThread(view, 'mine', true);
@@ -4168,7 +4196,7 @@ routes.messages = async (view, arg = '') => {
 function athleteMsgTop(sub) {
   const u = st.unread || {}, cnt = { chat: u.threads, ann: u.announcements };
   return `<div class="head-row"><h1>Μηνύματα</h1></div><div id="pushBox"></div>
-    <div class="seg">${[['chat', 'Με το γυμναστήριο'], ['ann', 'Ανακοινώσεις']].map(([k, l]) =>
+    <div class="seg">${[['chat', 'Με τη σχολή'], ['ann', 'Ανακοινώσεις']].map(([k, l]) =>
       `<a href="#/messages/${k}" class="${k === sub ? 'active' : ''}">${l}${cnt[k] && k !== sub ? ` <span class="nbadge inline">${cnt[k]}</span>` : ''}</a>`).join('')}</div>`;
 }
 
@@ -4237,8 +4265,8 @@ async function msgThread(view, arg, isMine) {
   await chatView(view, {
     title, sub, back: '#/messages',
     top: isMine ? athleteMsgTop('chat') + `<div class="tiny muted chat-note">${sub}</div>` : '',
-    placeholder: toMember ? 'Μήνυμα προς ' + title : 'Μήνυμα στο γυμναστήριο…',
-    empty: toMember ? 'Ξεκινήστε τη συνομιλία' : 'Στείλτε μήνυμα στο γυμναστήριο. Θα το δουν ο ιδιοκτήτης και οι προπονητές.',
+    placeholder: toMember ? 'Μήνυμα προς ' + title : 'Μήνυμα στη σχολή…',
+    empty: toMember ? 'Ξεκινήστε τη συνομιλία' : 'Στείλτε μήνυμα στη σχολή. Θα το δουν ο ιδιοκτήτης και οι προπονητές.',
     load: async () => threadId ? (await q(sb.from('gym_messages').select('id, body, created_at, sender_member, sender_name, from_staff').eq('thread_id', threadId).order('created_at').limit(300)))
       .map(r => ({ ...r, mine: toMember ? r.from_staff : r.sender_member === me, who: toMember ? (r.from_staff ? r.sender_name : '') : (r.from_staff ? r.sender_name : '') })) : [],
     send: async body => { const r = await q(sb.rpc('send_thread_message', { p_gym: g, p_body: body, p_member: toMember ? memberId : null }));
@@ -4359,7 +4387,7 @@ async function supportThread(view, id, back, adminMode) {
   await chatView(view, {
     title: t.subject, sub: `${KIND[t.kind][1]}${adminMode ? ' · ' + esc(t.gyms?.name || '') : ''} · ${t.status === 'open' ? 'Ανοιχτό' : 'Κλειστό'}`, back,
     actions: `<button class="btn secondary small" id="tkSt">${t.status === 'open' ? 'Κλείσιμο' : 'Άνοιγμα'}</button>`,
-    placeholder: adminMode ? 'Απάντηση προς το γυμναστήριο…' : 'Γράψτε μήνυμα…',
+    placeholder: adminMode ? 'Απάντηση προς τη σχολή…' : 'Γράψτε μήνυμα…',
     load: async () => (await q(sb.from('support_messages').select('id, body, created_at, sender_name, from_admin').eq('thread_id', id).order('created_at')))
       .map(r => ({ ...r, mine: adminMode ? r.from_admin : !r.from_admin, who: r.sender_name })),
     send: async body => { const r = await q(sb.rpc('support_reply', { p_thread: id, p_body: body })); pushNotify({ support_message_id: r.message_id }); },
@@ -4373,7 +4401,7 @@ routes.admin = async (view, sub) => {
   if (sub.startsWith('support-')) return supportThread(view, sub.slice(8), '#/admin/support', true);
   const au = st.unread?.admin_support || 0;
   view.innerHTML = `<h1>Διαχείριση</h1>
-    <div class="seg">${[['gyms', 'Γυμναστήρια'], ['billing', 'Χρεώσεις'], ['support', 'Υποστήριξη'], ['library', 'Ασκήσεις'], ['platform', 'Ρυθμίσεις'], ['admins', 'Admins']].map(([k, l]) =>
+    <div class="seg">${[['gyms', 'Σχολές'], ['billing', 'Χρεώσεις'], ['support', 'Υποστήριξη'], ['library', 'Ασκήσεις'], ['platform', 'Ρυθμίσεις'], ['admins', 'Admins']].map(([k, l]) =>
       `<button data-s="${k}" class="${k === sub ? 'active' : ''}">${l}${k === 'support' && au ? ` <span class="nbadge inline">${au}</span>` : ''}</button>`).join('')}</div><div id="ac"></div>`;
   $$('[data-s]', view).forEach(b => b.onclick = () => location.hash = '#/admin/' + b.dataset.s);
   await ADMIN[sub]($('#ac'));
@@ -4389,13 +4417,13 @@ const ADMIN = {
           <b>${isNow ? 'Τρέχουσες περίοδοι' : 'Περίοδοι που περιέχουν ' + fmtDate(ref)}</b>
           <button class="icon-btn" id="nm" aria-label="Επόμενη περίοδος" ${isNow ? 'disabled' : ''}>${icon('right')}</button></div>
         <div class="kpis"><div class="kpi accent"><b>${money(tot)}</b><span>σύνολο χρεώσεων${isNow ? ' (μέχρι σήμερα)' : ''}</span></div>
-          <div class="kpi"><b>${ath}</b><span>ενεργοί αθλητές</span></div><div class="kpi"><b>${rows.filter(r => +r.amount > 0).length}</b><span>γυμναστήρια με χρέωση</span></div></div>
+          <div class="kpi"><b>${ath}</b><span>ενεργοί αθλητές</span></div><div class="kpi"><b>${rows.filter(r => +r.amount > 0).length}</b><span>σχολές με χρέωση</span></div></div>
         <div class="card" style="padding:4px 14px">${rows.map((r, i) => `<div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
           <div class="grow"><b>${esc(r.gym_name)}</b> <span class="badge b-muted">${TIERS[r.tier] || r.tier}</span> <span class="badge ${(PLAN[r.plan] || PLAN.basic)[0]}">${(PLAN[r.plan] || [, r.plan])[1]}</span>
             <div class="small muted">${fmtDate(r.period_from)} – ${fmtDate(addDays(r.period_to, -1))} · ${r.active_athletes} ενεργοί αθλητές</div>
             <div class="tiny muted">πάγιο ${r.referral_free ? `<s>${money(r.base_fee)}</s> 0 € 🎁 σύσταση` : money(r.min_fee)}${r.extra_athletes ? ` + αθλητές ${money(r.athletes_fee)} (${Math.min(r.extra_athletes, r.tier1_upto)} × ${money(r.per_athlete)}${r.extra_athletes > r.tier1_upto ? ` + ${r.extra_athletes - r.tier1_upto} × ${money(r.per_athlete_2)}` : ''})` : ''}${+r.cap > 0 && +r.gross > +r.cap ? ` = ${money(r.gross)} → όριο ${money(r.cap)}` : ''}${['trial', 'free'].includes(r.plan) ? ' · χωρίς χρέωση' : ''}</div>
             ${r.over_tier2 ? '<div class="tiny"><span class="badge b-warn">πάνω από 150 αθλητές · ειδική προσφορά</span></div>' : ''}</div>
-          <div style="text-align:right"><b style="font-size:17px">${money(r.amount)}</b><div class="tiny muted">με ΦΠΑ ${money(r.amount * 1.24)}</div></div></div>`).join('') || '<div class="empty">Κανένα γυμναστήριο</div>'}</div>
+          <div style="text-align:right"><b style="font-size:17px">${money(r.amount)}</b><div class="tiny muted">με ΦΠΑ ${money(r.amount * 1.24)}</div></div></div>`).join('') || '<div class="empty">Καμία σχολή</div>'}</div>
         <p class="tiny muted">Κάθε σχολή χρεώνεται ανά περίοδο από την ημέρα έναρξης της συνδρομής της: πάγιο του πακέτου + φθίνουσα χρέωση ανά ενεργό αθλητή (τουλάχιστον μία παρουσία μέσα στην περίοδο). Με 🎁 σύσταση το πάγιο της περιόδου είναι 0 €. Τα ποσά είναι χωρίς ΦΠΑ. Δοκιμαστικά και δωρεάν δεν χρεώνονται.</p>`;
       $('#pm').onclick = () => { ref = addMonths(ref, -1); load(); };
       $('#nm').onclick = () => { const n = addMonths(ref, 1); ref = n >= todayISO() ? todayISO() : n; load(); };
@@ -4411,7 +4439,7 @@ const ADMIN = {
     el.innerHTML = `<div class="kpis">${['pending', 'active', 'suspended'].map(s => `<div class="kpi ${s === 'pending' && gyms.some(g => g.status === s) ? 'accent' : ''}">
       <b>${gyms.filter(g => g.status === s).length}</b><span>${GSTAT[s][1]}</span></div>`).join('')}
       <div class="kpi"><b>${stats.reduce((a, s) => a + s.athletes, 0)}</b><span>αθλητές συνολικά</span></div></div>
-      <div class="row nowrap" style="margin-bottom:10px"><div class="search grow" style="margin:0">${icon('search', 'sm')}<input id="gq" placeholder="Αναζήτηση γυμναστηρίου, ιδιοκτήτη ή email"></div>
+      <div class="row nowrap" style="margin-bottom:10px"><div class="search grow" style="margin:0">${icon('search', 'sm')}<input id="gq" placeholder="Αναζήτηση σχολής, ιδιοκτήτη ή email"></div>
         <button class="btn small" id="newGym">${icon('plus', 'sm')}Νέο</button></div>
       <div class="chips" id="flt"><button class="chip active" data-f="all">Όλα</button>${Object.entries(GSTAT).map(([k, [, l]]) => `<button class="chip" data-f="${k}">${l}</button>`).join('')}</div>
       <div class="grid cols-2" id="gl"></div>`;
@@ -4430,7 +4458,7 @@ const ADMIN = {
             <span><b>${s.sessions_30d ?? 0}</b> προπ. 30ημ.</span><span class="muted">τελ. ${fmtDate(s.last_activity)}</span></div>
           <div class="row" style="margin-top:8px;gap:6px"><span class="badge b-muted">${TIERS[g.tier] || g.tier}</span><span class="badge ${(PLAN[g.plan] || PLAN.basic)[0]}">${(PLAN[g.plan] || [, g.plan])[1]}</span>
             ${g.welcome_offer === 'import' ? '<span class="badge b-warn">θέλει εισαγωγή δεδομένων</span>' : ''}
-            <span class="badge ${exp ? 'b-bad' : 'b-muted'}">έως ${fmtDate(g.paid_until)}</span></div></button>`; }).join('') || '<div class="card empty">Κανένα γυμναστήριο</div>';
+            <span class="badge ${exp ? 'b-bad' : 'b-muted'}">έως ${fmtDate(g.paid_until)}</span></div></button>`; }).join('') || '<div class="card empty">Καμία σχολή</div>';
       $$('[data-g]').forEach(b => b.onclick = () => ADMIN.gymSheet(gyms.find(g => g.id === b.dataset.g), S[b.dataset.g], STF.get(b.dataset.g) || [], gyms));
     };
     $('#gq').oninput = e => { search = e.target.value.toLowerCase(); draw(); };
@@ -4439,10 +4467,10 @@ const ADMIN = {
     draw();
   },
   newGym() {
-    sheet('Νέο γυμναστήριο', `<p class="small muted" style="margin-top:0">Ενεργοποιείται αμέσως, χωρίς αίτηση. Ο ιδιοκτήτης φτιάχνει λογαριασμό
+    sheet('Νέα σχολή', `<p class="small muted" style="margin-top:0">Ενεργοποιείται αμέσως, χωρίς αίτηση. Ο ιδιοκτήτης φτιάχνει λογαριασμό
       στην εφαρμογή με <b>το ίδιο email</b> και μπαίνει κατευθείαν ως ιδιοκτήτης.</p>
       <form id="ng"><div class="form-grid">
-        <div class="field"><label>Όνομα γυμναστηρίου</label><input name="name" required></div>
+        <div class="field"><label>Όνομα σχολής</label><input name="name" required></div>
         <div class="field"><label>Πόλη</label><input name="city"></div>
         <div class="field"><label>Ονοματεπώνυμο ιδιοκτήτη</label><input name="owner" required></div>
         <div class="field"><label>Email ιδιοκτήτη</label><input name="email" type="email" required></div>
@@ -4453,7 +4481,7 @@ const ADMIN = {
       $('#ng', el).onsubmit = async e => { e.preventDefault(); const f = e.target;
         try { await q(sb.rpc('admin_create_gym', { p_name: f.name.value, p_owner_name: f.owner.value, p_owner_email: f.email.value,
             p_city: f.city.value || null, p_phone: f.phone.value || null, p_plan: f.plan.value, p_tier: f.tier.value }));
-          close(); toast('Το γυμναστήριο δημιουργήθηκε'); route(); } catch {} };
+          close(); toast('Η σχολή δημιουργήθηκε'); route(); } catch {} };
     });
   },
   gymSheet(g, s = {}, staff = [], gyms = []) {
@@ -4475,7 +4503,7 @@ const ADMIN = {
         <div class="field"><label>Όνομα</label><input name="name" value="${esc(g.name)}"></div>
         <div class="field"><label>Πόλη</label><input name="city" value="${esc(g.city || '')}"></div>
         <div class="field"><label>Τηλέφωνο</label><input name="phone" value="${esc(g.phone || '')}"></div>
-        <div class="field"><label>Email γυμναστηρίου</label><input name="email" type="email" value="${esc(g.email || '')}"></div>
+        <div class="field"><label>Email σχολής</label><input name="email" type="email" value="${esc(g.email || '')}"></div>
         <div class="field"><label>Διεύθυνση</label><input name="address" value="${esc(g.address || '')}"></div>
         <div class="field"><label>Χρέωση</label><select name="plan">${Object.entries(PLAN).map(([k, [, l]]) => `<option value="${k}" ${k === g.plan ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field"><label>Πακέτο εφαρμογής</label><select name="tier">${Object.entries(TIERS).map(([k, l]) => `<option value="${k}" ${k === g.tier ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -4513,7 +4541,7 @@ const ADMIN = {
     const lib = await q(sb.from('exercise_library').select('*').order('muscle_group').order('name_el'));
     let search = '';
     el.innerHTML = `<div class="row nowrap" style="margin-bottom:12px"><div class="search grow" style="margin:0">${icon('search', 'sm')}<input id="q" placeholder="Αναζήτηση στη βιβλιοθήκη (${lib.length})"></div>
-      <button class="btn small" id="newL">${icon('plus', 'sm')}Νέα</button></div><p class="small muted">Η βιβλιοθήκη είναι κοινή για όλα τα γυμναστήρια. Από εδώ προσθέτουν ασκήσεις και από εδώ θα αντιστοιχίζει το AI τις φωτογραφίες εξοπλισμού.</p><div id="ll"></div>`;
+      <button class="btn small" id="newL">${icon('plus', 'sm')}Νέα</button></div><p class="small muted">Η βιβλιοθήκη είναι κοινή για όλες τις σχολές. Από εδώ προσθέτουν ασκήσεις και από εδώ θα αντιστοιχίζει το AI τις φωτογραφίες εξοπλισμού.</p><div id="ll"></div>`;
     const draw = () => { const xs = lib.filter(l => (l.name_el + ' ' + (l.name_en || '')).toLowerCase().includes(search));
       $('#ll').innerHTML = [...groupBy(xs, l => l.muscle_group)].map(([g, ys]) => `<h2>${esc(g)}</h2><div class="grid cols-3">${ys.map(l => `
         <button class="card tap list-item" data-l="${l.id}" style="text-align:left;width:100%">${Stickman.svg(l.code)}<div class="grow"><b>${esc(l.name_el)}</b>
@@ -4551,7 +4579,7 @@ const ADMIN = {
   async platform(el) {
     const p = await q(sb.from('platform_settings').select('*').eq('id', 1).single());
     el.innerHTML = `<form id="pf">
-      <div class="card"><h3>Νέα γυμναστήρια</h3><label class="check" style="margin:10px 0 14px"><input type="checkbox" name="allow_gym_signup" ${p.allow_gym_signup ? 'checked' : ''}>Επιτρέπονται νέες αιτήσεις εγγραφής</label>
+      <div class="card"><h3>Νέες σχολές</h3><label class="check" style="margin:10px 0 14px"><input type="checkbox" name="allow_gym_signup" ${p.allow_gym_signup ? 'checked' : ''}>Επιτρέπονται νέες αιτήσεις εγγραφής</label>
         <div class="form-grid"><div class="field"><label>Αρχικό πακέτο</label><select name="default_plan">${Object.entries(PLAN).map(([k, [, l]]) => `<option value="${k}" ${k === p.default_plan ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="field"><label>Ημέρες δοκιμής</label><input name="default_trial_days" type="number" value="${p.default_trial_days}"></div>
           <div class="field"><label>Χρώμα εφαρμογής</label><input name="default_primary_color" type="color" value="${esc(p.default_primary_color)}"></div></div></div>
@@ -4599,9 +4627,9 @@ function renderPrivacy() {
   applyTheme(null);
   app.innerHTML = `<div class="auth-wrap"><form class="auth-card" id="pvForm">${authLogo()}
     <h1>Πολιτική απορρήτου</h1>
-    <p class="small">Η εφαρμογή κρατά τα στοιχεία που χρειάζεται το γυμναστήριο για τη συνδρομή και την προπόνησή σου:
+    <p class="small">Η εφαρμογή κρατά τα στοιχεία που χρειάζεται η σχολή για τη συνδρομή και την προπόνησή σου:
       στοιχεία επικοινωνίας, παρουσίες, κρατήσεις, πληρωμές, προγράμματα και καταγραφές. Ύψος και βάρος είναι προαιρετικά.
-      Τα δεδομένα φιλοξενούνται στην ΕΕ, τα βλέπει μόνο το γυμναστήριό σου και δεν δίνονται σε τρίτους.</p>
+      Τα δεδομένα φιλοξενούνται στην ΕΕ, τα βλέπει μόνο η σχολή σου και δεν δίνονται σε τρίτους.</p>
     <p class="small"><a href="privacy.html" target="_blank" rel="noopener">Διάβασε ολόκληρη την πολιτική απορρήτου</a></p>
     <label class="check" style="margin:12px 0 16px"><input type="checkbox" name="ok" required>Διάβασα και αποδέχομαι την πολιτική απορρήτου</label>
     <button class="btn block">Συνέχεια</button>
