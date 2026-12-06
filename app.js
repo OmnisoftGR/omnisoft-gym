@@ -553,6 +553,7 @@ const HELP = {
     <li><b>Συνδρομές που λήγουν · Οφειλές:</b> με το € ανοίγει κατευθείαν το ταμείο του αθλητή.</li>
     <li><b>Χάνονται:</b> όσοι λείπουν πάνω από τις ημέρες που ορίσατε στις Ρυθμίσεις. Με το 💬 τους στέλνετε μήνυμα.</li>
     <li><b>Γενέθλια:</b> σήμερα και τις επόμενες 7 ημέρες, με έτοιμη ευχή. Χρειάζεται ημερομηνία γέννησης στην καρτέλα του μέλους.</li>
+    <li><b>Γιορτές:</b> ποιοι γιορτάζουν σήμερα (ελληνικό εορτολόγιο, και οι κινητές γιορτές του Πάσχα) και ποια μέλη γιορτάζουν τις επόμενες 7 ημέρες, με κουμπί για ευχές.</li>
     <li><b>Νέο πρόγραμμα:</b> όσοι τελείωσαν, δεν έχουν ή έχουν το ίδιο πρόγραμμα πολλές εβδομάδες, και από κάτω όσοι <b>τελειώνουν σύντομα</b> (το όριο αλλάζει στις Ρυθμίσεις), με το πότε έρχονται.</li>
     <li><b>Πληρότητα τμημάτων:</b> πόσο γεμάτη είναι κάθε δραστηριότητα τις επόμενες 7 ημέρες.</li></ul>`],
   athletes: ['Αθλητές · πώς διαβάζεται η σελίδα', `
@@ -832,7 +833,7 @@ routes.home = async view => {
   const on = k => !hidden.has(k);
   const HOME_CARDS = [owner && ['setup', 'Οδηγός πρώτων βημάτων'], ['kpi', 'Αριθμοί ημέρας'], ['att', 'Κουμπί «Παρουσίες»'], ['quick', 'Γρήγορες ενέργειες'],
     cls && ['next', 'Επόμενα τμήματα ανά δραστηριότητα'], cls && ['today', 'Τμήματα σήμερα'], ['pain', 'Αξιολογήσεις & πόνος'],
-    ['sub', 'Συνδρομές που λήγουν'], owner && ['debt', 'Οφειλές'], ['away', 'Αθλητές που χάνονται'], ['bday', 'Γενέθλια'],
+    ['sub', 'Συνδρομές που λήγουν'], owner && ['debt', 'Οφειλές'], ['away', 'Αθλητές που χάνονται'], ['bday', 'Γενέθλια'], ['names', 'Γιορτές (εορτολόγιο)'],
     trn && ['prog', 'Νέο πρόγραμμα'], trn && ['hard', 'Δυσκολεύονται'], cls && ['week', 'Πληρότητα τμημάτων (7 ημέρες)']].filter(Boolean);
   const QA = [['newm', 'Μέλος', 'plus'], owner && ['pay', 'Πληρωμή', 'euro'], msg && ['ann', 'Ανακοίνωση', 'send'], ['qr', 'QR', 'qr']].filter(Boolean);
   const nk = owner ? 4 : 3, sk = '<div class="skel-card"><i></i><i></i><i></i></div>';
@@ -996,6 +997,26 @@ routes.home = async view => {
         : `Γεια σου ${first}! Σε χάσαμε τελευταία, όλα καλά; Σε περιμένουμε στη σχολή 💪`); });
   };
   draw();
+
+  // ---------- Γιορτές: ποιοι γιορτάζουν σήμερα και ποια μέλη γιορτάζουν τις επόμενες 7 ημέρες ----------
+  if (on('names') && window.NameDays) {
+    const names0 = NameDays.on(todayISO());
+    const cel = []; for (let k = 0; k < 7; k++) { const d = addDays(todayISO(), k);
+      rows.forEach(r => { const n = NameDays.celebrates(r.full_name, d); if (n) cel.push({ r, n, k }); }); }
+    const whenK = k => k === 0 ? '🎉 Σήμερα' : k === 1 ? 'Αύριο' : DAYS[new Date(addDays(todayISO(), k) + 'T12:00:00').getDay()] + ' ' + fmtDate(addDays(todayISO(), k)).slice(0, 5);
+    let allN = false;
+    const drawN = () => { $('#hc-names').innerHTML = `<div class="card" style="padding:4px 14px"><div class="row between nowrap" style="padding:10px 0">${icon('gift', 'sm')}<b class="grow">Γιορτές</b>${cel.length ? `<span class="badge b-muted">${cel.length}</span>` : ''}</div>
+      <div class="small" style="padding:0 0 10px"><span class="muted">Σήμερα γιορτάζουν:</span> ${names0.length ? esc(names0.slice(0, allN ? 99 : 8).join(', ')) + (names0.length > 8 && !allN ? ` <button class="linkbtn small" id="ndAll">+${names0.length - 8}</button>` : '') : '<span class="muted">καμία γνωστή γιορτή</span>'}</div>
+      ${cel.map(({ r, n, k }) => `<div class="row nowrap" style="padding:8px 0;border-top:1px solid var(--line)">
+        <a class="row nowrap grow" href="#/athlete/${r.athlete_id}" style="text-decoration:none;color:inherit;min-width:0">${avatar(r.full_name, '', r.athlete_id)}
+        <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(r.full_name)}</b><div class="tiny muted">${whenK(k)} · ${esc(n)}</div></div></a>
+        ${msg && k === 0 ? `<button class="icon-btn" data-ndm="${r.athlete_id}" title="Ευχές" aria-label="Ευχές">${icon('chat', 'sm')}</button>` : ''}</div>`).join('')}</div>`;
+      if ($('#ndAll')) $('#ndAll').onclick = () => { allN = true; drawN(); };
+      $$('[data-ndm]').forEach(b => b.onclick = () => { const r = RM[b.dataset.ndm], first = r.full_name.split(/\s+/)[0];
+        quickMsg(r.athlete_id, r.full_name, `Χρόνια πολλά ${first}! 🎉 Να χαίρεσαι το όνομά σου, πάντα υγεία και δύναμη! 💪`); });
+    };
+    drawN();
+  }
 
   // ---------- Πληρότητα τμημάτων 7 ημερών ----------
   if (cls && on('week') && H.week.length) {
