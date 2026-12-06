@@ -3878,6 +3878,16 @@ async function printPlans(plans) {
 // =====================================================================
 // Αθλητής: η κάρτα μου (QR check-in + συνδρομή + πληρωμές)
 // =====================================================================
+// Έτοιμο μήνυμα από τον αθλητή προς τη σχολή (μπορεί να το αλλάξει πριν το στείλει) → συνομιλία με τη σχολή + push
+function askSchool(text) {
+  sheet('Μήνυμα στη σχολή', `<textarea id="akT" rows="4" style="width:100%">${esc(text)}</textarea>
+    <button class="btn block" id="akS" style="margin-top:10px">${icon('send', 'sm')}Αποστολή</button>
+    <p class="tiny muted center" style="margin:6px 0 0">Θα το δει η σχολή στα Μηνύματα και θα σου απαντήσει εκεί.</p>`, (el, close) => {
+    $('#akS', el).onclick = async () => { const body = $('#akT', el).value.trim(); if (!body) return; $('#akS', el).disabled = true;
+      try { const r = await q(sb.rpc('send_thread_message', { p_gym: st.cur.gym_id, p_body: body, p_member: null }));
+        pushNotify({ message_id: r.message_id }); close(); toast('Στάλθηκε στη σχολή'); } catch { $('#akS', el).disabled = false; } };
+  });
+}
 routes.card = async view => {
   const id = st.cur.member_id;
   const [me, ms, ps, plans, cts] = await Promise.all([
@@ -3919,17 +3929,9 @@ routes.card = async view => {
           ${msgOn ? `<button class="btn ${mine ? '' : 'secondary'} small" data-want="${p.id}">${mine ? 'Ανανέωση' : 'Το θέλω'}</button>` : ''}</div></div>`; }).join('')}</div>` : ''}
     <div class="card pk-ask"><div class="grow"><b>Ανανέωση ή αλλαγή πακέτου;</b><div class="small muted">${msgOn ? 'Στείλε με ένα πάτημα μήνυμα στη σχολή και θα σε ενημερώσουν.' : 'Μίλησε με τη σχολή.'}</div></div>
       ${msgOn ? `<button class="btn small" id="askRenew">${icon('send', 'sm')}Μήνυμα</button>` : ''}</div>`;
-  // Έτοιμο μήνυμα προς τη σχολή (ο αθλητής μπορεί να το αλλάξει πριν τη στείλει)
-  const askSheet = text => sheet('Μήνυμα στη σχολή', `<textarea id="akT" rows="4" style="width:100%">${esc(text)}</textarea>
-    <button class="btn block" id="akS" style="margin-top:10px">${icon('send', 'sm')}Αποστολή</button>
-    <p class="tiny muted center" style="margin:6px 0 0">Θα το δει η σχολή στα Μηνύματα και θα σου απαντήσει εκεί.</p>`, (el, close) => {
-    $('#akS', el).onclick = async () => { const body = $('#akT', el).value.trim(); if (!body) return; $('#akS', el).disabled = true;
-      try { const r = await q(sb.rpc('send_thread_message', { p_gym: st.cur.gym_id, p_body: body, p_member: null }));
-        pushNotify({ message_id: r.message_id }); close(); toast('Στάλθηκε στη σχολή'); } catch { $('#akS', el).disabled = false; } };
-  });
-  if ($('#askRenew')) $('#askRenew').onclick = () => askSheet(cur ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${cur.plan_name}).` : 'Γεια σας! Θα ήθελα να ξεκινήσω συνδρομή. Ποιο πακέτο μου προτείνετε;');
+  if ($('#askRenew')) $('#askRenew').onclick = () => askSchool(cur ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${cur.plan_name}).` : 'Γεια σας! Θα ήθελα να ξεκινήσω συνδρομή. Ποιο πακέτο μου προτείνετε;');
   $$('[data-want]', view).forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.want), mine = cur && cur.plan_id === p.id;
-    askSheet(mine ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${p.name}, ${money(p.price)}).` : `Γεια σας! Θα ήθελα το πακέτο «${p.name}» (${money(p.price)}).`); });
+    askSchool(mine ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${p.name}, ${money(p.price)}).` : `Γεια σας! Θα ήθελα το πακέτο «${p.name}» (${money(p.price)}).`); });
 };
 
 // =====================================================================
@@ -3940,15 +3942,25 @@ const prodImg = (p, cls = '') => p.photo_url ? `<img class="prod-img ${cls}" src
 routes.shop = async view => {
   if (isStaff(st.cur)) return shopAdmin(view);
   const ps = await q(sb.from('products').select('*').eq('gym_id', st.cur.gym_id).eq('active', true).order('sort_order').order('name'));
+  const msgOn = has('messages');
+  const want = p => askSchool(p.stock === 0 ? `Γεια σας! Το «${p.name}» θα ξαναέρθει; Θα με ενδιέφερε.` : `Γεια σας! Θα ήθελα το «${p.name}»${p.price != null ? ` (${money(p.price)})` : ''}.`);
   view.innerHTML = `<h1>Βιτρίνα</h1>
-    ${ps.length ? `<div class="prod-grid">${ps.map(p => `<button class="card prod tap" data-p="${p.id}">${prodImg(p)}
-      <div class="prod-body"><b>${esc(p.name)}</b>${p.price != null ? `<div class="prod-price">${money(p.price)}</div>` : ''}${prodAvail(p)}</div></button>`).join('')}</div>
-      <p class="tiny muted center">Τα προϊόντα αγοράζονται στη σχολή. Ρώτα τον προπονητή σου.</p>`
-    : '<div class="card empty">Η σχολή δεν έχει προσθέσει ακόμα προϊόντα.</div>'}`;
+    ${ps.length ? `<div class="pk-grid">${ps.map(p => `<div class="pk">
+        <div class="pk-top" data-p="${p.id}" style="cursor:pointer">${prodImg(p, 'sm')}
+          <div class="grow" style="min-width:0"><b class="pk-name">${esc(p.name)}</b><div class="pk-meta">${p.stock === 0 ? '<span style="color:var(--bad)">Εξαντλήθηκε</span>' : 'Διαθέσιμο στη σχολή'}</div></div>
+          ${p.price != null ? `<div class="pk-price">${money(p.price)}</div>` : ''}</div>
+        ${p.description || msgOn ? `<div class="pk-bot"><p class="pk-desc ellipsis grow" data-p="${p.id}" style="cursor:pointer">${esc(p.description || '')}</p>
+          ${msgOn ? `<button class="btn secondary small" data-want="${p.id}">${p.stock === 0 ? 'Ρώτα' : 'Το θέλω'}</button>` : ''}</div>` : ''}</div>`).join('')}</div>`
+    : '<div class="card empty">Η σχολή δεν έχει προσθέσει ακόμα προϊόντα.</div>'}
+    <div class="card pk-ask"><div class="grow"><b>Ψάχνεις κάτι άλλο;</b><div class="small muted">${msgOn ? 'Τα προϊόντα αγοράζονται στη σχολή. Στείλε μήνυμα για ό,τι χρειάζεσαι.' : 'Τα προϊόντα αγοράζονται στη σχολή. Ρώτα τον προπονητή σου.'}</div></div>
+      ${msgOn ? `<button class="btn small" id="askShop">${icon('send', 'sm')}Μήνυμα</button>` : ''}</div>`;
+  if ($('#askShop')) $('#askShop').onclick = () => askSchool('Γεια σας! Θα ήθελα να ρωτήσω για ένα προϊόν: ');
+  $$('[data-want]', view).forEach(b => b.onclick = () => want(ps.find(x => x.id === b.dataset.want)));
   $$('[data-p]', view).forEach(b => b.onclick = () => { const p = ps.find(x => x.id === b.dataset.p);
     sheet(p.name, `${prodImg(p, 'big')}${p.price != null ? `<div class="prod-price" style="font-size:24px;margin:10px 0 4px">${money(p.price)}</div>` : ''}
       <div style="margin:6px 0 10px">${prodAvail(p)}</div>${p.description ? `<p style="white-space:pre-line">${esc(p.description)}</p>` : ''}
-      <p class="tiny muted">Για αγορά ρώτα στη σχολή.</p>`); });
+      ${msgOn ? `<button class="btn block" id="pWant">${icon('send', 'sm')}${p.stock === 0 ? 'Ρώτα αν θα ξαναέρθει' : 'Το θέλω'}</button>` : '<p class="tiny muted">Για αγορά ρώτα στη σχολή.</p>'}`, (el, close) => {
+      if ($('#pWant', el)) $('#pWant', el).onclick = () => { close(); want(p); }; }); });
 };
 async function shopAdmin(view) {
   const ps = await q(sb.from('products').select('*').eq('gym_id', st.cur.gym_id).order('sort_order').order('name'));
