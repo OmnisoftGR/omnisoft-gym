@@ -3949,10 +3949,7 @@ routes.shop = async view => {
         <div data-p="${p.id}" class="tap" style="cursor:pointer">${prodImg(p)}</div>
         <div class="prod-body"><b data-p="${p.id}" style="cursor:pointer">${esc(p.name)}</b>${p.price != null ? `<div class="prod-price">${money(p.price)}</div>` : ''}${prodAvail(p)}
           ${msgOn ? `<button class="btn secondary small block" data-want="${p.id}" style="margin-top:2px">${p.stock === 0 ? 'Ρώτα' : 'Το θέλω'}</button>` : ''}</div></div>`).join('')}</div>`
-    : '<div class="card empty">Η σχολή δεν έχει προσθέσει ακόμα προϊόντα.</div>'}
-    <div class="card pk-ask"><div class="grow"><b>Ψάχνεις κάτι άλλο;</b><div class="small muted">${msgOn ? 'Τα προϊόντα αγοράζονται στη σχολή. Στείλε μήνυμα για ό,τι χρειάζεσαι.' : 'Τα προϊόντα αγοράζονται στη σχολή. Ρώτα τον προπονητή σου.'}</div></div>
-      ${msgOn ? `<button class="btn small" id="askShop">${icon('send', 'sm')}Μήνυμα</button>` : ''}</div>`;
-  if ($('#askShop')) $('#askShop').onclick = () => askSchool('Γεια σας! Θα ήθελα να ρωτήσω για ένα προϊόν: ');
+    : '<div class="card empty">Η σχολή δεν έχει προσθέσει ακόμα προϊόντα.</div>'}`;
   $$('[data-want]', view).forEach(b => b.onclick = () => want(ps.find(x => x.id === b.dataset.want)));
   $$('[data-p]', view).forEach(b => b.onclick = () => { const p = ps.find(x => x.id === b.dataset.p);
     sheet(p.name, `${prodImg(p, 'big')}${p.price != null ? `<div class="prod-price" style="font-size:24px;margin:10px 0 4px">${money(p.price)}</div>` : ''}
