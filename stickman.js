@@ -8,11 +8,19 @@
   const P = (o, b) => Object.assign(JSON.parse(JSON.stringify(b || ST)), o || {});
   const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 
+  // Περιστροφή γύρω από τον κάθετο άξονα (x=80) στη μεγάλη προβολή: ROT.c/s = συν/ημ γωνίας, sc = κλίμακα εξοπλισμού (ψευδο-3D)
+  const ROT = { c: 1, s: 0, sc: 1 };
+  const gx = X => 80 + (X - 80) / ROT.sc;   // θέση στην οθόνη → συντεταγμένη μέσα στην «πατημένη» ομάδα εξοπλισμού
   // ---------- Εξοπλισμός ----------
   const R = (x, y, w, h, c = 'eq', r = 3) => `<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
   const Ln = (x1, y1, x2, y2, c = 'eqs') => `<line class="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-  const plate = (p, r = 11) => `<circle class="eq2" cx="${p[0]}" cy="${p[1]}" r="${r}"/><circle class="eq" cx="${p[0]}" cy="${p[1]}" r="${r * .38}"/>`;
-  const db = p => `<rect class="eq2" x="${p[0] - 7}" y="${p[1] - 3}" width="14" height="6" rx="3"/><rect class="eq2" x="${p[0] - 8}" y="${p[1] - 6}" width="5" height="12" rx="2"/><rect class="eq2" x="${p[0] + 3}" y="${p[1] - 6}" width="5" height="12" rx="2"/>`;
+  const plate = (p, r = 11) => { if (!ROT.s) return `<circle class="eq2" cx="${p[0]}" cy="${p[1]}" r="${r}"/><circle class="eq" cx="${p[0]}" cy="${p[1]}" r="${r * .38}"/>`;
+    // Μπάρα με δύο δίσκους στα άκρα (βάθος ±18)
+    const X = 80 + (p[0] - 80) * ROT.c, xs = [X - 18 * ROT.s, X + 18 * ROT.s].map(gx), rx = Math.max(r * Math.abs(ROT.c), 2.5) / ROT.sc;
+    return `<line class="eqs" x1="${xs[0]}" y1="${p[1]}" x2="${xs[1]}" y2="${p[1]}"/>` + xs.map(x => `<ellipse class="eq2" cx="${x}" cy="${p[1]}" rx="${rx}" ry="${r}"/>`).join(''); };
+  const db1 = p => `<rect class="eq2" x="${p[0] - 7}" y="${p[1] - 3}" width="14" height="6" rx="3"/><rect class="eq2" x="${p[0] - 8}" y="${p[1] - 6}" width="5" height="12" rx="2"/><rect class="eq2" x="${p[0] + 3}" y="${p[1] - 6}" width="5" height="12" rx="2"/>`;
+  // Αλτήρας σε κάθε χέρι (βάθος ±9, όπως τα χέρια)
+  const db = p => !ROT.s ? db1(p) : [80 + (p[0] - 80) * ROT.c - 9 * ROT.s, 80 + (p[0] - 80) * ROT.c + 9 * ROT.s].map(X => db1([gx(X), p[1]])).join('');
   const kb = p => `<circle class="eq2" cx="${p[0]}" cy="${p[1] + 8}" r="7"/><path class="eqs thin" d="M${p[0] - 4} ${p[1] + 3} Q${p[0]} ${p[1] - 4} ${p[0] + 4} ${p[1] + 3}"/>`;
   const cable = (from, to) => `<line class="cable" x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}"/><circle class="eq" cx="${from[0]}" cy="${from[1]}" r="4"/>`;
   const bench = (x1, x2, y = 84) => R(x1, y, x2 - x1, 7, 'eq', 3.5) + R(x1 + 6, y + 7, 5, 112 - y - 7, 'eq2', 2) + R(x2 - 11, y + 7, 5, 112 - y - 7, 'eq2', 2);
@@ -171,18 +179,29 @@
 
   // ---------- Σχεδίαση ----------
   const L = (a, b, c) => `<line class="${c}" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;
-  function scene(sc, mu, k) {
+  function scene(sc, mu, k0, ang) {
     const c = part => mu && mu.p.includes(part) ? ' p' : mu && mu.s.includes(part) ? ' s' : '';
-    const mid = lerp(k.neck, k.hip, .5), far = sc.both ? '' : ' far';
-    const farLimbs = (k.kn2 ? L(k.hip, k.kn2, 'b' + far + c('thigh')) + L(k.kn2, k.ft2, 'b' + far + c('shin')) : '')
-      + (k.el2 ? L(k.neck, k.el2, 'b' + far + c('uarm')) + L(k.el2, k.ha2, 'b' + far + c('farm')) : '');
-    return `<line class="floor" x1="2" y1="112.5" x2="158" y2="112.5"/>${sc.back ? sc.back(k) : ''}<g class="fig">${farLimbs}
-      ${L(k.hip, k.kn, 'b' + c('thigh'))}${L(k.kn, k.ft, 'b' + c('shin'))}
-      ${L(k.neck, mid, 'b t' + c('up'))}${L(mid, k.hip, 'b t' + c('core'))}
-      ${c('glute') ? `<circle class="j${c('glute')}" cx="${k.hip[0]}" cy="${k.hip[1]}" r="7.5"/>` : ''}
-      <circle class="hd" cx="${k.head[0]}" cy="${k.head[1]}" r="9.5"/>
-      ${L(k.neck, k.el, 'b' + c('uarm'))}${L(k.el, k.ha, 'b' + c('farm'))}
-      ${c('delt') ? `<circle class="j${c('delt')}" cx="${k.neck[0]}" cy="${k.neck[1]}" r="7"/>` : ''}</g>${sc.front ? sc.front(k) : ''}`;
+    const A = (ang || 0) * Math.PI / 180, C = Math.cos(A), S = Math.sin(A);
+    ROT.c = C; ROT.s = Math.abs(S) < 1e-3 ? 0 : S; ROT.sc = Math.sign(C || 1) * Math.max(Math.abs(C), .18);
+    // Βάθος: τα χέρια/πόδια της μιας πλευράς +z, της άλλης −z· στις μετωπικές σκηνές (both) όλα στο 0
+    const k = { ...k0 }; if (!k.el2) { k.el2 = k.el; k.ha2 = k.ha; } if (!k.kn2) { k.kn2 = k.kn; k.ft2 = k.ft; }
+    const ZA = sc.both ? 0 : 9, ZL = sc.both ? 0 : 6, Z = { el: ZA, ha: ZA, el2: -ZA, ha2: -ZA, kn: ZL, ft: ZL, kn2: -ZL, ft2: -ZL, neckA: ZA, neckB: -ZA, hipA: ZL, hipB: -ZL };
+    const pj = (p, z = 0) => [80 + (p[0] - 80) * C + z * S, p[1]];
+    const q = {}; for (const key of Object.keys(k)) q[key] = pj(k[key], Z[key] || 0);
+    const sh = z => pj(k.neck, z), hp = z => pj(k.hip, z);
+    const near = C >= 0 ? 1 : -1, far = sc.both ? '' : ' far';
+    const side = (sgn, cls) => { const a = sgn > 0 ? ['el', 'ha', 'kn', 'ft'] : ['el2', 'ha2', 'kn2', 'ft2'];
+      return { legs: L(hp(sgn * ZL), q[a[2]], 'b' + cls + c('thigh')) + L(q[a[2]], q[a[3]], 'b' + cls + c('shin')),
+               arms: L(sh(sgn * ZA), q[a[0]], 'b' + cls + c('uarm')) + L(q[a[0]], q[a[1]], 'b' + cls + c('farm')) }; };
+    const F = side(-near, far), N = side(near, '');
+    const mid = lerp(q.neck, q.hip, .5);
+    const eq = h => h ? (ROT.sc === 1 ? h : `<g transform="translate(80 0) scale(${ROT.sc.toFixed(3)} 1) translate(-80 0)">${h}</g>`) : '';
+    return `<line class="floor" x1="2" y1="112.5" x2="158" y2="112.5"/>${eq(sc.back && sc.back(k))}<g class="fig">${F.legs}${F.arms}
+      ${N.legs}${L(q.neck, mid, 'b t' + c('up'))}${L(mid, q.hip, 'b t' + c('core'))}
+      ${c('glute') ? `<circle class="j${c('glute')}" cx="${q.hip[0]}" cy="${q.hip[1]}" r="7.5"/>` : ''}
+      <circle class="hd" cx="${q.head[0]}" cy="${q.head[1]}" r="9.5"/>
+      ${N.arms}
+      ${c('delt') ? `<circle class="j${c('delt')}" cx="${q.neck[0]}" cy="${q.neck[1]}" r="7"/>` : ''}</g>${eq(sc.front && sc.front(k))}`;
   }
   const ease = t => 0.5 - 0.5 * Math.cos(Math.PI * t);
   function poseAt(sc, now) {
@@ -191,11 +210,20 @@
     return o;
   }
   function svg(code, big) {
-    return `<svg class="stick pic${big ? ' big' : ''}" viewBox="2 -18 156 152" data-anim="${code || ''}" aria-hidden="true"><g class="dyn"></g></svg>`;
+    return `<svg class="stick${big ? ' big' : ''}" viewBox="2 -18 156 152" data-anim="${code || ''}" ${big ? 'data-ang="0" role="img" aria-label="Σύρετε δεξιά–αριστερά για περιστροφή"' : 'aria-hidden="true"'}><g class="dyn"></g></svg>`
+      + (big ? '<div class="rot-hint">↔ Σύρε για να το δεις από άλλη γωνία</div>' : '');
   }
+  // Περιστροφή με σύρσιμο στη μεγάλη προβολή (pointer events, και με αφή)
+  let drag = null;
+  document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('svg.stick.big'); if (!el) return;
+    drag = { el, x: e.clientX, a: +el.dataset.ang || 0 }; try { el.setPointerCapture(e.pointerId); } catch {} });
+  document.addEventListener('pointermove', e => { if (!drag) return; drag.el.dataset.ang = ((drag.a + (e.clientX - drag.x) * 1.2) % 360 + 360) % 360;
+    if (reduce) draw(drag.el, 400); });
+  const end = () => { drag = null; };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
   function draw(el, now) {
     const code = el.dataset.anim, name = sceneOf(code), sc = SCN[name];
-    el.firstElementChild.innerHTML = scene(sc, musclesOf(code), poseAt(sc, now));
+    el.firstElementChild.innerHTML = scene(sc, musclesOf(code), poseAt(sc, now), +el.dataset.ang || 0);
   }
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last = 0;
