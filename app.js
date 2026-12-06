@@ -545,7 +545,7 @@ function renderPending() {
 
 // ---------- Βοήθεια «?» για νέους χρήστες ----------
 const HELP = {
-  home: ['Σήμερα', `<p>Η αρχική σελίδα. Ό,τι χρειάζεστε για τη σημερινή μέρα. Με το ⚙ πάνω δεξιά κρύβετε ή εμφανίζετε κάρτες· όσες δεν έχουν τίποτα να δείξουν κρύβονται μόνες τους.</p><ul>
+  home: ['Αρχική', `<p>Η αρχική σελίδα. Ό,τι χρειάζεστε για τη σημερινή μέρα. Με το ⚙ πάνω δεξιά κρύβετε ή εμφανίζετε κάρτες· όσες δεν έχουν τίποτα να δείξουν κρύβονται μόνες τους.</p><ul>
     <li><b>Αριθμοί ημέρας:</b> πόσοι ήρθαν σήμερα, ενεργοί αθλητές και (για τον ιδιοκτήτη) εισπράξεις του μήνα και οφειλές. Πατήστε για λεπτομέρειες.</li>
     <li><b>Γρήγορες ενέργειες:</b> νέο μέλος, πληρωμή, ανακοίνωση, QR εγγραφής.</li>
     <li><b>Επόμενα τμήματα ανά δραστηριότητα:</b> το επόμενο τμήμα κάθε δραστηριότητας με όσους έκλεισαν θέση· με τα βελάκια ‹ › βλέπετε τα επόμενα της εβδομάδας. Πράσινο = ήρθε, κόκκινο = δεν ήρθε, 📋 = θέλει σύντομα νέο πρόγραμμα. Λίγο πριν την ώρα εμφανίζεται κουμπί «Παρουσίες».</li>
@@ -571,7 +571,7 @@ const HELP = {
     <li><b>Προπονητές:</b> ιδιοκτήτες και προπονητές.</li>
     <li><b>Χωρίς λογαριασμό:</b> δεν έχουν συνδεθεί στην εφαρμογή, οπότε τους τυπώνετε το πρόγραμμα.</li>
     <li><b>Ανενεργοί:</b> όσοι σταμάτησαν. Πατήστε για να τους ξαναενεργοποιήσετε.</li></ul>
-    <p>Ποιος θέλει νέο πρόγραμμα, ποιος λείπει και ποιου λήγει η συνδρομή φαίνονται στο <b>Σήμερα</b>.</p>
+    <p>Ποιος θέλει νέο πρόγραμμα, ποιος λείπει και ποιου λήγει η συνδρομή φαίνονται στην <b>Αρχική</b>.</p>
     <h4>Νέα προγράμματα σε πολλούς</h4><p>Με το κουμπί «Νέα προγράμματα» επιλέγετε πολλούς αθλητές μαζί, π.χ. όσους τελείωσαν, και τους δίνετε νέο πρόγραμμα με ένα πάτημα.
       Η πηγή είναι είτε «Όσα τελείωσαν» (κάθε πρόγραμμα που ολοκλήρωσε ο αθλητής ξαναφτιάχνεται, με τα κιλά της τελευταίας προπόνησης), είτε ένα πρότυπο.</p>
     <h4>Τι κάνω από εδώ</h4><ul>
@@ -585,7 +585,7 @@ const HELP = {
     <li>Κάθε πρόγραμμα έχει τις δικές του προπονήσεις, προεπιλογή 4. Όταν φτάσει τις 4, <b>κλείνει μόνο του</b> και ο αθλητής συνεχίζει με όσα έμειναν.</li>
     <li>Νέο πρόγραμμα <b>μπαίνει πάντα στην εναλλαγή</b>. Αν θέλετε να βγει ένα παλιό, ανοίξτε το και πατήστε «Κλείσιμο προγράμματος».</li>
     <li>Ένα κλειστό πρόγραμμα ξαναμπαίνει με «Ξανά σε εναλλαγή», δίνοντας πόσες ακόμα προπονήσεις θα κάνει.</li>
-    <li>Όταν κλείσει ένα πρόγραμμα, ο αθλητής εμφανίζεται στο «Σήμερα → Εκκρεμότητες → Νέο πρόγραμμα».</li></ul>`],
+    <li>Όταν κλείσει ένα πρόγραμμα, ο αθλητής εμφανίζεται στην «Αρχική → Νέο πρόγραμμα».</li></ul>`],
   programs: ['Πρότυπα προγράμματα', `<p>Εδώ βρίσκονται μόνο τα <b>πρότυπα</b>: έτοιμα προγράμματα, π.χ. «Αρχάριοι · Δύναμη», που τα αντιγράφετε σε αθλητές.</p>
     <ul><li>Τα προγράμματα κάθε αθλητή είναι στη σελίδα του (Αθλητές → αθλητής → «Προγράμματα»).</li>
     <li>Πρότυπο φτιάχνετε με «+ Πρότυπο» ή από ένα πρόγραμμα αθλητή με «Ως πρότυπο».</li>
@@ -705,7 +705,7 @@ function tabsFor(m) {
   const t = [], active = m && m.gym_status === 'active';
   if (isStaff(m)) {
     // Καθημερινά πρώτα, μετά όσα στήνονται μία φορά. Ο απλός προπονητής βλέπει 4.
-    t.push(['home', 'Σήμερα', 'home'], ['athletes', 'Μέλη', 'users']);
+    t.push(['home', 'Αρχική', 'home'], ['athletes', 'Μέλη', 'users']);
     if (has('classes', m)) t.push(['classes', 'Τμήματα', 'cal']);
     if (m.is_owner) t.push(['subs', 'Ταμείο', 'wallet'], ['plans', 'Πακέτα', 'tag']);
     if (has('training', m)) t.push(['library', 'Βιβλιοθήκη', 'dumbbell']);
@@ -845,11 +845,11 @@ routes.home = async view => {
     : k === 'att' ? `<a class="btn block big-btn" href="#/checkin" style="margin-bottom:12px">${icon('checkSq', 'sm')}Παρουσίες</a>`
     : k === 'quick' ? `<div class="qa" style="grid-template-columns:repeat(${QA.length},1fr)">${QA.map(([q2, l, i]) => `<button class="qa-b" data-qa="${q2}">${icon(i)}<span>${l}</span></button>`).join('')}</div>` : '';
   view.innerHTML = `
-    <div class="head-row"><h1>Σήμερα ${help('home')}</h1><div class="row nowrap" style="gap:6px"><span class="muted small">${DAYS[new Date().getDay()]} ${fmtDate(todayISO())}</span>
+    <div class="head-row"><h1>Αρχική ${help('home')}</h1><div class="row nowrap" style="gap:6px"><span class="muted small">${DAYS[new Date().getDay()]} ${fmtDate(todayISO())}</span>
       <button class="icon-btn" id="homeCfg" title="Προσαρμογή αρχικής" aria-label="Προσαρμογή αρχικής">${icon('cog', 'sm')}</button></div></div>
     ${ORDER.filter(on).map(k => `<div id="hc-${k}">${slot0(k)}</div>`).join('')}
     <div id="todo">${sk}${sk}</div>`;
-  $('#homeCfg').onclick = () => sheet('Τι θα βλέπω στο Σήμερα', `<p class="small muted" style="margin-top:0">Ενεργοποιήστε ή κρύψτε κάρτες και αλλάξτε τη σειρά τους με τα βελάκια.
+  $('#homeCfg').onclick = () => sheet('Τι θα βλέπω στην Αρχική', `<p class="small muted" style="margin-top:0">Ενεργοποιήστε ή κρύψτε κάρτες και αλλάξτε τη σειρά τους με τα βελάκια.
       Κάθε προπονητής έχει τη δική του επιλογή. Οι κάρτες χωρίς τίποτα να δείξουν κρύβονται μόνες τους.</p>
     <div id="hcList">${ORDER.map(k => `<div class="hc-row" data-k="${k}"><label class="check grow" style="margin:0"><input type="checkbox" data-hc="${k}" ${hidden.has(k) ? '' : 'checked'}>${esc(LBL[k])}</label>
       <button type="button" class="icon-btn" data-mv="-1" aria-label="Πάνω">${icon('up', 'sm')}</button><button type="button" class="icon-btn" data-mv="1" aria-label="Κάτω">${icon('down', 'sm')}</button></div>`).join('')}</div>
@@ -1015,7 +1015,7 @@ routes.home = async view => {
     draw();
   });
 };
-// Οδηγός πρώτων βημάτων: τα βήματα (κοινά για την κάρτα στο Σήμερα και τις Ρυθμίσεις → Αρχικές ρυθμίσεις)
+// Οδηγός πρώτων βημάτων: τα βήματα (κοινά για την κάρτα στην Αρχική και τις Ρυθμίσεις → Αρχικές ρυθμίσεις)
 function setupSteps(U) {
   const cls = has('classes');
   return [
@@ -1046,10 +1046,10 @@ async function setupSheet() {
   const hid = st.user.user_metadata?.home_hidden || JSON.parse(store.get('home_hidden') || '[]');
   sheet('Αρχικές ρυθμίσεις', `<p class="small muted" style="margin-top:0">Τα βασικά βήματα για να ξεκινήσει η σχολή. Μπορείτε να ανοίξετε ξανά οποιοδήποτε βήμα.</p>
     ${setupHtml(setupSteps(H.setup || {}), true)}
-    ${hid.includes('setup') ? `<button class="btn secondary block" id="ssShow" style="margin-top:14px">Εμφάνιση οδηγού στο Σήμερα</button>` : ''}`, (el, close) => {
+    ${hid.includes('setup') ? `<button class="btn secondary block" id="ssShow" style="margin-top:14px">Εμφάνιση οδηγού στην Αρχική</button>` : ''}`, (el, close) => {
     setupBind(el, () => { close(); route(); });
     $$('[data-qa2]', el).forEach(b => b.addEventListener('click', close));
-    if ($('#ssShow', el)) $('#ssShow', el).onclick = async () => { await saveHomeHidden(hid.filter(k => k !== 'setup')); close(); toast('Ο οδηγός θα φαίνεται στο Σήμερα μέχρι να ολοκληρωθεί'); };
+    if ($('#ssShow', el)) $('#ssShow', el).onclick = async () => { await saveHomeHidden(hid.filter(k => k !== 'setup')); close(); toast('Ο οδηγός θα φαίνεται στην Αρχική μέχρι να ολοκληρωθεί'); };
   });
 }
 async function saveHomeHidden(hid, order) {
@@ -1901,7 +1901,7 @@ routes.settings = async (view, arg) => {
           <option value="block" ${g.expired_policy === 'block' ? 'selected' : ''}>Ο αθλητής δεν καταγράφει προπόνηση</option></select></div>
         <div class="field"><label>Ειδοποίηση «λήγει» πριν από (ημέρες)</label><input name="expiring_days" type="number" min="1" value="${g.expiring_days ?? 7}"></div></div>
       <p class="tiny muted" style="margin:0 0 10px">Ο αθλητής παίρνει και ειδοποίηση στο κινητό 3 ημέρες πριν λήξει η συνδρομή (ή όταν του μένει 1 επίσκεψη), αν έχει ενεργοποιήσει τις ειδοποιήσεις.</p>
-      <h3 style="margin-top:8px">Αρχική «Σήμερα»</h3><div class="form-grid" style="margin-top:8px">
+      <h3 style="margin-top:8px">Αρχική σελίδα</h3><div class="form-grid" style="margin-top:8px">
         <div class="field"><label>«Χάνεται» όταν λείπει πάνω από (ημέρες)</label><input name="away_days" type="number" min="3" max="90" value="${g.away_days ?? 10}"></div>
         <div class="field"><label>Νέο πρόγραμμα μετά από (εβδομάδες)</label><input name="program_weeks" type="number" min="1" max="26" value="${g.program_weeks ?? 4}"></div>
         <div class="field"><label>«Τελειώνει σύντομα» όταν μένουν (προπονήσεις)</label><input name="program_soon" type="number" min="1" max="10" value="${g.program_soon ?? 2}"></div></div>
@@ -2616,7 +2616,7 @@ routes.checkin = async (view, arg) => {
   let resetT = null, today = [], selSession = null, day = todayISO(), search = '';
 
   view.innerHTML = `
-    <p class="small"><a href="#/home" class="row nowrap" style="gap:2px;text-decoration:none">${icon('left', 'sm')}Σήμερα</a></p>
+    <p class="small"><a href="#/home" class="row nowrap" style="gap:2px;text-decoration:none">${icon('left', 'sm')}Αρχική</a></p>
     <h1>Παρουσίες ${help('attendance')}</h1>
     <div class="seg ci-modes" id="modes">${MODES.map(([k, l, i]) => `<button data-mode="${k}">${icon(i, 'sm')}<span>${l}</span></button>`).join('')}</div>
     <div class="card ci-result" id="result"></div>
