@@ -675,7 +675,7 @@ const HELP = {
     <li>Η εφαρμογή καταγράφει μόνο. Η απόδειξη εκδίδεται από το σύστημα τιμολόγησης της σχολής.</li></ul>
     <p class="small muted">Οι προπονητές δεν βλέπουν αυτή την ενότητα. Βλέπουν μόνο αν η συνδρομή είναι ενεργή ή ληγμένη.</p>`],
   mysub: ['Η συνδρομή μου', `<ul><li>Μέχρι πότε ισχύει η συνδρομή σας ή πόσες επισκέψεις σας απομένουν.</li>
-    <li>Οι πληρωμές σας. Αν υπάρχει υπόλοιπο, εμφανίζεται με κόκκινο.</li>
+    <li>Αν υπάρχει υπόλοιπο προς εξόφληση, εμφανίζεται με κόκκινο.</li>
     <li>Για ανανέωση ή πάγωμα επικοινωνήστε με τη σχολή.</li></ul>`],
   members: ['Μέλη', `<h4>Καρτέλες</h4><ul><li><b>Ενεργά:</b> όλοι, αθλητές και προσωπικό.</li><li><b>Αθλητές / Προπονητές:</b> μόνο αυτή η ομάδα.</li>
     <li><b>Χωρίς λογαριασμό:</b> όσοι δεν έχουν μπει ακόμα στην εφαρμογή. Δεν βλέπουν το πρόγραμμά τους στο κινητό, γι' αυτό από εδώ το τυπώνετε σε χαρτί με το 🖨.</li>
@@ -3913,9 +3913,7 @@ routes.card = async view => {
         ${p.activity_ids?.length ? `<div class="tiny muted">${esc(p.activity_ids.map(a => ctN[a]).filter(Boolean).join(' + '))}</div>` : ''}
         ${p.description ? `<div class="tiny muted">${esc(p.description)}</div>` : ''}</div>
       <b style="font-size:18px">${money(p.price)}</b></div>`).join('')}</div>
-      <p class="tiny muted center">Για ανανέωση ή αλλαγή πακέτου μίλησε με τη σχολή ή στείλε μήνυμα.</p>` : ''}
-    ${ps.length ? `<h2>Πληρωμές</h2><div class="card" style="padding:4px 14px">${ps.map((p, i) => `<div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}">
-      <div class="grow">${fmtDate(p.paid_on)}<div class="small muted">${METHOD[p.method]}</div></div><b>${money(p.amount)}</b></div>`).join('')}</div>` : ''}`;
+      <p class="tiny muted center">Για ανανέωση ή αλλαγή πακέτου μίλησε με τη σχολή ή στείλε μήνυμα.</p>` : ''}`;
 };
 
 // =====================================================================
