@@ -588,7 +588,7 @@ const HELP = {
     <li><span class="badge b-warn">Ίδιο πρόγραμμα</span> κάνει το ίδιο πρόγραμμα πάνω από όσες εβδομάδες ορίσατε στις Ρυθμίσεις → Αρχική σελίδα.</li>
     <li><span class="badge b-warn">Τελειώνει</span> του μένουν λίγες προπονήσεις (το όριο στις Ρυθμίσεις → Αρχική σελίδα).</li>
     <li><b>Χωρίς ένδειξη:</b> το πρόγραμμα είναι σε εξέλιξη (φαίνεται η μπάρα).</li></ul>
-    <p>Το φίλτρο <b>«Θέλουν πρόγραμμα»</b> δείχνει όλους εκτός από «Σε εξέλιξη», με πρώτους όσους τελείωσαν. Το κουμπί <b>+</b> δίπλα στην ένδειξη φτιάχνει νέο πρόγραμμα κατευθείαν.</p>
+    <p>Το φίλτρο <b>«Θέλουν πρόγραμμα»</b> δείχνει όλους εκτός από «Σε εξέλιξη», με πρώτους όσους τελείωσαν. Το κουμπί <b>+📋</b> δίπλα στην ένδειξη φτιάχνει νέο πρόγραμμα κατευθείαν.</p>
     <h4>Τι κάνω από εδώ</h4><ul>
     <li>Πατήστε έναν αθλητή για να δείτε τι θα κάνει την επόμενη φορά (κιλά ανά άσκηση), την πρόοδο και το ιστορικό του.</li>
     <li>Από τη σελίδα του αθλητή γράφετε προπόνηση για λογαριασμό του, π.χ. όταν δεν έχει κινητό, ανοίγετε το πρόγραμμά του ή φτιάχνετε νέο
@@ -1226,7 +1226,7 @@ routes.athletes = async view => {
       if (r.f.n_increase) tags.push(`<span class="badge b-ok">${icon('trend', 'sm')}Έτοιμος για αύξηση</span>`);
       const ps = trn && PS(r), need = needsProg(ps);
       const pline = ps && ps.k !== 'ok' ? `<div class="prog-st"><span class="badge ${PSTATE[ps.k][0]}" title="${esc(ps.t)}">${icon('clip', 'sm')}${esc(ps.s)}</span>
-          ${need ? `<button class="btn small np-btn" data-np="${r.athlete_id}" title="Νέο πρόγραμμα" aria-label="Νέο πρόγραμμα">${icon('plus', 'sm')}</button>` : ''}</div>` : '';
+          ${need ? `<button class="btn small np-btn" data-np="${r.athlete_id}" title="Νέο πρόγραμμα" aria-label="Νέο πρόγραμμα">${icon('plus', 'sm')}${icon('clip', 'sm')}</button>` : ''}</div>` : '';
       return `<a class="card tap" href="#/athlete/${r.athlete_id}" style="text-decoration:none;color:inherit">
         <div class="list-item">${avatar(r.full_name, '', r.athlete_id)}<div class="grow"><div class="row between nowrap"><b class="ellipsis">${esc(r.full_name)}</b>
           <span class="badge ${cls}">${relDays(d)}</span></div>

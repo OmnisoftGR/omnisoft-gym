@@ -800,6 +800,6 @@ button.hist-row { cursor: pointer; }
 /* Μέλη: κατάσταση προγράμματος στην κάρτα αθλητή */
 .prog-st { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-width: 0; }
 .prog-st .badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prog-st .np-btn { width: 34px; min-height: 34px; padding: 0; border-radius: 50%; flex: none; }
+.prog-st .np-btn { min-height: 34px; padding: 0 10px; gap: 2px; border-radius: 17px; flex: none; }
 .crow .badge { margin-right: 4px; flex: none; }
 .form-grid.cols-2x { grid-template-columns: 1fr 1fr; }
