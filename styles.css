@@ -803,3 +803,11 @@ button.hist-row { cursor: pointer; }
 .prog-st .np-btn { min-height: 34px; padding: 0 10px; gap: 2px; border-radius: 17px; flex: none; }
 .crow .badge { margin-right: 4px; flex: none; }
 .form-grid.cols-2x { grid-template-columns: 1fr 1fr; }
+/* Ραντεβού αθλητή: πλατιές ημέρες, πιο μαζεμένες ώρες */
+.daystrip.wide { gap: 8px; }
+.daystrip.wide button { flex: 0 0 62px; padding: 10px 4px 8px; border-radius: 14px; }
+.daystrip.wide button span { font-size: 12px; }
+.daystrip.wide button b { font-size: 22px; line-height: 1.15; }
+.bk-list { padding: 2px 12px; }
+.bk-row { padding: 7px 0; gap: 8px; }
+.bk-row .btn.small { min-height: 32px; padding: 4px 12px; }

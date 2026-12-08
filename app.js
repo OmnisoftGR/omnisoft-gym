@@ -2895,8 +2895,8 @@ const WD = ['Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ', 'Κυρ'
 const isoDow = d => (new Date(d + 'T12:00:00').getDay() + 6) % 7;            // 0 = Δευτέρα
 const weekStart = d => addDays(d, -isoDow(d));
 const athDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' });   // yyyy-mm-dd τοπικά
-function dayStrip(days, sel, counts = {}) {
-  return `<div class="daystrip">${days.map(d => `<button data-day="${d}" class="${d === sel ? 'active' : ''} ${d === todayISO() ? 'today' : ''}">
+function dayStrip(days, sel, counts = {}, cls = '') {
+  return `<div class="daystrip ${cls}">${days.map(d => `<button data-day="${d}" class="${d === sel ? 'active' : ''} ${d === todayISO() ? 'today' : ''}">
     <span>${WD[isoDow(d)]}</span><b>${+d.slice(8)}</b>${counts[d] ? `<i>${counts[d]}</i>` : '<i></i>'}</button>`).join('')}</div>`;
 }
 const fillBar = x => { const pct = Math.min(100, Math.round(100 * x.booked / x.capacity));
@@ -3498,7 +3498,7 @@ routes.book = async view => {
     const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(todayISO(), i)), counts = {};
     const visible = x => !x.cancelled && new Date(x.starts_at).getTime() > now && (x.kind !== 'personal' || mine(x) || x.booked < x.capacity);
     ss.forEach(x => { if (visible(x)) { const d = athDay(x.starts_at); counts[d] = (counts[d] || 0) + 1; } });
-    $('#strip').innerHTML = `<h2>Ελεύθερες ώρες</h2>` + dayStrip(days, sel, counts);
+    $('#strip').innerHTML = `<h2>Ελεύθερες ώρες</h2>` + dayStrip(days, sel, counts, 'wide');
     // Όλες οι δραστηριότητες σε μία λίστα. Personal = ώρα με μία θέση (οι πιασμένες δεν φαίνονται)
     const dayXs = ss.filter(x => athDay(x.starts_at) === sel && visible(x)).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     // Φίλτρο δραστηριότητας (Gym, Personal, Kick box…) για την ημέρα
@@ -3512,10 +3512,10 @@ routes.book = async view => {
     const btn = x => mine(x) ? `<button class="btn secondary small" data-cancel="${x.my_booking}">${icon('check', 'sm')}Κλεισμένο</button>`
       : free(x) <= 0 ? `<button class="btn ghost small" disabled>Πλήρες</button>`
       : `<button class="btn small" data-book="${x.session_id}">Κράτηση</button>`;
-    $('#list').innerHTML = xs.length ? `<div class="card" style="padding:4px 14px">${xs.map((x, i) => `
-        <div class="row nowrap" style="padding:12px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-time">${hhmm(x.starts_at)}</span>
-          <span class="ses-dot" style="background:${esc(x.color)}"></span><div class="grow" style="min-width:0"><b>${esc(x.name)}</b>
-          <div class="small muted">${x.coach_name ? esc(x.coach_name) + ' · ' : ''}${sub(x)}</div></div>${btn(x)}</div>`).join('')}</div>`
+    $('#list').innerHTML = xs.length ? `<div class="card bk-list">${xs.map((x, i) => `
+        <div class="row nowrap bk-row" style="${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-time">${hhmm(x.starts_at)}</span>
+          <span class="ses-dot" style="background:${esc(x.color)}"></span><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(x.name)}</b>
+          <div class="tiny muted ellipsis">${x.coach_name ? esc(x.coach_name) + ' · ' : ''}${sub(x)}</div></div>${btn(x)}</div>`).join('')}</div>`
       : `<div class="card empty">${icon('cal')}<p>Δεν υπάρχουν ελεύθερες ώρες αυτή την ημέρα.</p></div>`;
     $$('#strip [data-day]').forEach(b => b.onclick = () => { sel = b.dataset.day; draw(); });
     $$('#acts [data-act]').forEach(b => b.onclick = () => { fAct = b.dataset.act; draw(); });
