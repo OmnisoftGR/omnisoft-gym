@@ -804,10 +804,11 @@ button.hist-row { cursor: pointer; }
 .crow .badge { margin-right: 4px; flex: none; }
 .form-grid.cols-2x { grid-template-columns: 1fr 1fr; }
 /* Ραντεβού αθλητή: πλατιές ημέρες, πιο μαζεμένες ώρες */
-.daystrip.wide { gap: 8px; }
-.daystrip.wide button { flex: 0 0 62px; padding: 10px 4px 8px; border-radius: 14px; }
-.daystrip.wide button span { font-size: 12.5px; font-weight: 700; }
-.daystrip.wide button b { font-size: 22px; line-height: 1.15; }
+.daystrip.wide { gap: 6px; }
+.daystrip.wide button { flex: 0 0 54px; padding: 5px 2px 4px; border-radius: 12px; }
+.daystrip.wide button span { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.daystrip.wide button b { font-size: 24px; font-weight: 800; line-height: 1.1; }
+.daystrip.wide button i { font-size: 11px; min-height: 12px; }
 .bk-list { padding: 2px 12px; }
 .bk-row { padding: 7px 0; gap: 8px; }
 .bk-row .ses-time { font-size: 17px; }
@@ -815,3 +816,4 @@ button.hist-row { cursor: pointer; }
 .bk-row .small { font-size: 13.5px; }
 .bk-row .btn.small { min-height: 34px; padding: 4px 12px; font-size: 14.5px; }
 .toast.top { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 16px); z-index: 120; }
+.daystrip.wide button.active span { color: var(--on-ink); }

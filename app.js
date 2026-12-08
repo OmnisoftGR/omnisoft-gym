@@ -3489,13 +3489,17 @@ routes.book = async view => {
   const load = async () => { ss = await q(sb.rpc('sessions_for', { p_gym: g, p_from: todayISO(), p_to: addDays(todayISO(), ahead) })); draw(); };
   const act = async (fn, args, msg) => { try { const r = await q(sb.rpc(fn, args)); toast(msg(r)); await load(); } catch {} };
   const mine = x => ['booked', 'attended'].includes(x.my_status);
+  let allMine = false;
   const draw = () => {
     const now = Date.now(), up = ss.filter(x => ['booked', 'attended'].includes(x.my_status) && !x.cancelled && new Date(x.ends_at).getTime() > now);
-    $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="card" style="padding:4px 14px">${up.map((x, i) => `
+    const upV = allMine ? up : up.slice(0, 2);
+    $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="card" style="padding:4px 14px">${upV.map((x, i) => `
       <div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-dot" style="background:${esc(x.color)}"></span>
         <div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="small muted nowrap">${WD[isoDow(athDay(x.starts_at))]} ${fmtDate(athDay(x.starts_at)).slice(0, 5)} · ${hhmm(x.starts_at)}</div></div>
         <button class="icon-btn" data-cal=""${x.session_id}" title="Στο ημερολόγιο" aria-label="Στο ημερολόγιο">${icon('cal', 'sm')}</button>
-        <button class="btn secondary small" data-cancel="${x.my_booking}">Ακύρωση</button></div>`).join('')}</div>` : '';
+        <button class="btn secondary small" data-cancel="${x.my_booking}">Ακύρωση</button></div>`).join('')}
+      ${up.length > 2 ? `<button class="btn ghost small block" id="mineMore" style="margin:0 0 6px">${allMine ? 'Λιγότερα' : `+${up.length - 2} ακόμα`}</button>` : ''}</div>` : '';
+    if ($('#mineMore')) $('#mineMore').onclick = () => { allMine = !allMine; draw(); };
     const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(todayISO(), i)), counts = {};
     const visible = x => !x.cancelled && new Date(x.starts_at).getTime() > now && (x.kind !== 'personal' || mine(x) || x.booked < x.capacity);
     ss.forEach(x => { if (visible(x)) { const d = athDay(x.starts_at); counts[d] = (counts[d] || 0) + 1; } });
@@ -3509,14 +3513,14 @@ routes.book = async view => {
       `<button class="chip ${fAct === k ? 'active' : ''}" data-act="${k}"><span class="ses-dot" style="background:${esc(a.color)}"></span>${esc(a.name)}</button>`).join('')}</div>` : '';
     const xs = dayXs.filter(x => !fAct || x.class_type_id === fAct);
     const free = x => x.capacity - x.booked;
-    const sub = x => x.kind === 'personal' ? (mine(x) ? 'δικό σου' : 'ελεύθερο') : (free(x) <= 0 ? 'πλήρες' : gy?.show_free_spots === false ? 'υπάρχουν θέσεις' : free(x) + (free(x) === 1 ? ' ελεύθερη θέση' : ' ελεύθερες θέσεις'));
+    const sub = x => x.kind === 'personal' ? (mine(x) ? 'δικό σου' : 'ελεύθερο') : (free(x) <= 0 ? 'πλήρες' : gy?.show_free_spots === false ? 'υπάρχουν θέσεις' : free(x) + (free(x) === 1 ? ' θέση' : ' θέσεις'));
     const btn = x => mine(x) ? `<button class="btn secondary small" data-cancel="${x.my_booking}">${icon('check', 'sm')}Κλεισμένο</button>`
       : free(x) <= 0 ? `<button class="btn ghost small" disabled>Πλήρες</button>`
       : `<button class="btn small" data-book="${x.session_id}">Κράτηση</button>`;
     $('#list').innerHTML = xs.length ? `<div class="card bk-list">${xs.map((x, i) => `
         <div class="row nowrap bk-row" style="${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-time">${hhmm(x.starts_at)}</span>
           <span class="ses-dot" style="background:${esc(x.color)}"></span><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(x.name)}</b>
-          <div class="small muted ellipsis">${x.coach_name ? esc(x.coach_name) + ' · ' : ''}${sub(x)}</div></div>${btn(x)}</div>`).join('')}</div>`
+          <div class="small muted">${x.coach_name ? esc(x.coach_name) + ' · ' : ''}${sub(x)}</div></div>${btn(x)}</div>`).join('')}</div>`
       : `<div class="card empty">${icon('cal')}<p>Δεν υπάρχουν ελεύθερες ώρες αυτή την ημέρα.</p></div>`;
     $$('#strip [data-day]').forEach(b => b.onclick = () => { sel = b.dataset.day; draw(); });
     $$('#acts [data-act]').forEach(b => b.onclick = () => { fAct = b.dataset.act; draw(); });
