@@ -662,6 +662,8 @@ const HELP = {
     <li>Πατήστε <b>«Κράτηση»</b> στο τμήμα που θέλετε. Στα personal διαλέγετε μια ελεύθερη ώρα.</li>
     <li>Αν δεν μπορείτε να έρθετε, πατήστε <b>«Ακύρωση»</b> για να πάρει τη θέση άλλος. Το όριο ακύρωσης φαίνεται κάτω στη σελίδα.</li>
     <li>Τα ραντεβού σας εμφανίζονται πάνω πάνω, στο «Τα ραντεβού μου».</li></ul>`],
+  plans: ['Πακέτα', `<p>Τα πακέτα που πουλάτε (τιμοκατάλογος): συνδρομές ανά μήνα ή πακέτα επισκέψεων, με τις δραστηριότητες που καλύπτουν. Τυπώνονται για να τα δίνετε σε αθλητές, και οι αθλητές τα βλέπουν στη «Συνδρομή» τους.</p>`],
+  shopAdmin: ['Βιτρίνα', `<p>Προϊόντα που πουλάτε στη σχολή (ρούχα, γάντια, συμπληρώματα…). Οι αθλητές τα βλέπουν στο μενού «Βιτρίνα», χωρίς αγορά μέσα από την εφαρμογή.</p>`],
   subs: ['Συνδρομές · πώς δουλεύουν', `
     <p>Εδώ ο ιδιοκτήτης βλέπει ποιος έχει πληρώσει και μέχρι πότε. Η λογική είναι απλή: <b>πουλάτε ένα πακέτο</b> στον αθλητή (συνδρομή)
       και <b>καταγράφετε τι πλήρωσε</b> (πληρωμή). Η διαφορά τους είναι η οφειλή.</p>
@@ -702,9 +704,11 @@ const HELP = {
     <li>Το κουμπί κάμερας θα φτιάχνει ασκήσεις από φωτογραφία μηχανήματος (σύντομα).</li></ul>`],
   settings: ['Ρυθμίσεις', `<ul><li><b>Χρέωση εφαρμογής:</b> πόσο κοστίζει ο μήνας: πάγιο του πακέτου σας + χρέωση ανά ενεργό αθλητή. Μετρούν μόνο οι αθλητές που ήρθαν ή προπονήθηκαν έστω μία φορά μέσα στην περίοδο.</li>
     <li><b>Δυνατότητες:</b> κλείστε ό,τι δεν χρησιμοποιείτε (π.χ. Βιτρίνα) και κρύβεται από τα μενού. Με 🔒 είναι όσες ανήκουν σε μεγαλύτερο πακέτο.</li>
-    <li><b>Οι φίλοι μου:</b> γράψτε το email μιας άλλης σχολής και στείλτε της την πρόσκληση. Όταν ενεργοποιηθεί και πληρώσει τον πρώτο μήνα, κερδίζετε 1 μήνα πάγιο δωρεάν.</li>
+    <li><b>Οι φίλοι μου:</b> γράψτε το email μιας άλλης σχολής και στείλτε της την πρόσκληση. Όταν ενεργοποιηθεί και πληρώσει τον πρώτο μήνα, κερδίζετε 1 μήνα πάγιο δωρεάν (η χρέωση ανά αθλητή μένει). Ισχύει για νέες σχολές: αν ο φίλος γράφτηκε ήδη, μέχρι 30 ημέρες από την εγγραφή του.</li>
     <li><b>Συνδρομές:</b> αν ένας αθλητής με ληγμένη συνδρομή απλώς σημειώνεται ή δεν μπορεί να καταγράψει προπόνηση, και πόσες μέρες πριν τη λήξη εμφανίζεται «Λήγει σύντομα».</li>
-    <li><b>Κρατήσεις:</b> μέχρι πόσες ώρες πριν ακυρώνει ο αθλητής, πόσες μέρες μπροστά κλείνει θέση, και αν χρειάζεται ενεργή συνδρομή.</li>
+    <li><b>Κρατήσεις:</b> μέχρι πόσες ώρες πριν ακυρώνει ο αθλητής, πόσες μέρες μπροστά κλείνει θέση, και αν χρειάζεται ενεργή συνδρομή. Ακύρωση μετά το όριο χρεώνεται επίσκεψη, εκτός από τις δωρεάν του μήνα· ο προπονητής επιλέγει πάντα αν θα χρεώσει. Ο αθλητής ειδοποιείται στο κινητό 1 ώρα πριν από κάθε κράτηση.</li>
+    <li><b>Αρχική σελίδα:</b> πότε ένας αθλητής «χάνεται», μετά από πόσες εβδομάδες θέλει νέο πρόγραμμα και πότε «τελειώνει σύντομα». Τα ίδια όρια δείχνουν οι ενδείξεις προγράμματος στα Μέλη.</li>
+    <li>Οι προτάσεις κιλών ρυθμίζονται ανά άσκηση μέσα στο πρόγραμμα (Αυτόματα / Σταθερά).</li>
     <li><b>Στοιχεία σχολής:</b> διεύθυνση, τηλέφωνο, email και ιστοσελίδα εμφανίζονται στις εκτυπώσεις, π.χ. στα πακέτα συνδρομών.</li>
     <li>Το χρώμα της εφαρμογής το ορίζει η Omnisoft. Φωτεινή ή σκοτεινή εμφάνιση ακολουθεί τη ρύθμιση της συσκευής.</li></ul>`]
 };
@@ -1394,16 +1398,13 @@ async function createProgramFor(athleteId) {
   let cur = curAll.filter(inAct), prev = cur[0];
   const othAll = others.filter(p => p.athlete_id && p.athlete_id !== athleteId && names[p.athlete_id]);
   let total = 4;
-  const nAct = curAll.filter(p => p.active && inAct(p)).length;
-  sheet('Νέο πρόγραμμα', `${nAct ? `<p class="small muted" style="margin-top:0">Μπαίνει στην εναλλαγή μαζί με τα ${nAct} ενεργά προγράμματα. Τα παλιά κλείνουν μόνα τους όταν ολοκληρωθούν, ή χειροκίνητα από τη σελίδα τους.</p>` : ''}
-    ${acts.length > 1 ? `<label class="tiny">Δραστηριότητα</label><div class="chips" id="pact" style="margin-bottom:10px">${acts.map(a =>
+  sheet('Νέο πρόγραμμα', `    ${acts.length > 1 ? `<label class="tiny">Δραστηριότητα</label><div class="chips" id="pact" style="margin-bottom:10px">${acts.map(a =>
       `<button class="chip ${a.id === ct ? 'active' : ''}" data-ct="${a.id}">${esc(a.name)}</button>`).join('')}</div>` : ''}
     <label class="tiny">Αντιγραφή από</label>
     <div class="seg" id="src"><button data-s="prev" ${prev ? '' : 'disabled'} class="${prev ? 'active' : ''}">Προηγούμενο</button>
       <button data-s="ath">Άλλον αθλητή</button><button data-s="tpl" class="${prev ? '' : 'active'}">Πρότυπο</button></div>
     <div id="opts"></div>
-    <button class="btn ghost block" id="blank" style="margin-top:8px">${icon('plus', 'sm')}Πρόγραμμα χωρίς πρότυπο</button>
-    <p class="tiny muted center" style="margin:4px 0 0">Ο αριθμός προπονήσεων έρχεται από το πρόγραμμα που αντιγράφετε (χωρίς πρότυπο: 4). Αλλάζει μέσα στο πρόγραμμα του αθλητή.</p>`, (el, close) => {
+    <button class="btn ghost block" id="blank" style="margin-top:8px">${icon('plus', 'sm')}Πρόγραμμα χωρίς πρότυπο</button>`, (el, close) => {
     const go = async (srcId, weights) => {
       close();
       // Ο αριθμός προπονήσεων είναι αυτός της πηγής· χωρίς πρότυπο: 4
@@ -1415,9 +1416,9 @@ async function createProgramFor(athleteId) {
       $$('#src button', el).forEach(b => b.classList.toggle('active', b.dataset.s === k));
       const O = $('#opts', el);
       if (k === 'prev') {
-        O.innerHTML = `<p class="tiny muted" style="margin:0 0 6px">Ίδιες ασκήσεις, κιλά έναρξης από την τελευταία προπόνηση.</p>` + cur.map(x =>
+        O.innerHTML = cur.map(x =>
           `<button class="card tap list-item" data-pv="${x.id}" style="width:100%;text-align:left;margin-bottom:8px;padding:10px">${icon('clip')}<div class="grow"><b>${esc(progTitle(x))}</b>
-          ${progBadge(x)}<div class="tiny muted">${x.total_sessions} προπονήσεις</div></div>${icon('right', 'sm')}</button>`).join('');
+          ${progBadge(x)}<div class="tiny muted">${x.total_sessions} προπονήσεις · κιλά από την τελευταία</div></div>${icon('right', 'sm')}</button>`).join('');
         $$('[data-pv]', O).forEach(b => b.onclick = async () => go(b.dataset.pv, await lastWeights(b.dataset.pv)));
       } else if (k === 'ath') {
         O.innerHTML = `<div class="search">${icon('search', 'sm')}<input id="as" placeholder="Όνομα αθλητή" autocomplete="off"></div><div id="al"></div>`;
@@ -1912,12 +1913,12 @@ routes.settings = async (view, arg) => {
   const save = '<button class="btn block" style="margin-top:4px">Αποθήκευση</button>';
   view.innerHTML = `<h1>Ρυθμίσεις ${help('settings')}</h1>
     <div class="card row between nowrap"><div><h3 style="margin:0">${icon('flame', 'sm')} Αρχικές ρυθμίσεις</h3>
-      <p class="small muted" style="margin:4px 0 0">Τα βασικά βήματα για να ξεκινήσει η σχολή: στοιχεία, δραστηριότητες, ωράρια, πακέτα, αθλητές.</p></div>
+      <p class="small muted" style="margin:4px 0 0">Τα βασικά βήματα για να ξεκινήσει η σχολή.</p></div>
       <button class="btn secondary small" id="setupOpen">Άνοιγμα</button></div>
     <form id="gf">
     ${sec('info', 'Στοιχεία σχολής', 'Όνομα, τηλέφωνο, διεύθυνση, λογότυπο', `
       <div class="logo-row"><div class="logo-prev" id="lgP">${g.logo_url ? `<img src="${esc(g.logo_url)}" alt="Λογότυπο">` : icon('camera')}</div>
-        <div class="grow"><b class="small">Λογότυπο</b><div class="tiny muted">Φαίνεται στις εκτυπώσεις και στα story των αθλητών.</div>
+        <div class="grow"><b class="small">Λογότυπο</b><div class="tiny muted">Στις εκτυπώσεις και στα story.</div>
           <div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn secondary small" id="lgU">${icon('camera', 'sm')}${g.logo_url ? 'Αλλαγή' : 'Ανέβασμα'}</button>
           ${g.logo_url ? '<button type="button" class="btn ghost small danger-t" id="lgD">Αφαίρεση</button>' : ''}</div></div></div>
       <input type="hidden" name="logo_url" value="${esc(g.logo_url || '')}">
@@ -1928,39 +1929,37 @@ routes.settings = async (view, arg) => {
       <div class="field"><label>Διεύθυνση</label><input name="address" value="${esc(g.address || '')}" placeholder="οδός, αριθμός"></div>
       <div class="field"><label>Email επικοινωνίας</label><input name="email" type="email" value="${esc(g.email || '')}"></div>
       <div class="field"><label>Ιστοσελίδα / Instagram</label><input name="website" value="${esc(g.website || '')}" placeholder="π.χ. instagram.com/…"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Εμφανίζονται στις εκτυπώσεις (πακέτα, προγράμματα).</p>${save}`)}
+${save}`)}
     ${sec('subs', 'Συνδρομές', 'Ληγμένες συνδρομές, ειδοποίηση λήξης', `<div class="form-grid">
         <div class="field"><label>Ληγμένη συνδρομή ή οφειλή</label><select name="expired_policy">
           <option value="warn" ${g.expired_policy !== 'block' ? 'selected' : ''}>Μόνο σήμανση</option>
           <option value="block" ${g.expired_policy === 'block' ? 'selected' : ''}>Ο αθλητής δεν καταγράφει προπόνηση</option></select></div>
         <div class="field"><label>Ειδοποίηση «λήγει» πριν από (ημέρες)</label><input name="expiring_days" type="number" min="1" value="${g.expiring_days ?? 7}"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Ο αθλητής παίρνει και ειδοποίηση στο κινητό 3 ημέρες πριν λήξει η συνδρομή (ή όταν του μένει 1 επίσκεψη), αν έχει ενεργοποιήσει τις ειδοποιήσεις.</p>${save}`)}
+      <p class="tiny muted" style="margin:0 0 10px">Ο αθλητής ειδοποιείται 3 ημέρες πριν τη λήξη.</p>${save}`)}
     ${sec('book', 'Κρατήσεις τμημάτων', 'Ακυρώσεις, πόσες ημέρες μπροστά', `<div class="form-grid">
         <div class="field"><label>Ακύρωση από τον αθλητή έως (ώρες πριν)</label><input name="cancel_hours" type="number" min="0" value="${g.cancel_hours ?? 2}"></div>
         <div class="field"><label>Δωρεάν εκπρόθεσμες ακυρώσεις τον μήνα</label><input name="free_late_cancels" type="number" min="0" max="31" value="${g.free_late_cancels ?? 0}"></div>
         <div class="field"><label>Κρατήσεις έως (ημέρες μπροστά)</label><input name="book_ahead_days" type="number" min="1" max="60" value="${g.book_ahead_days ?? 14}"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Ακύρωση μετά το όριο ωρών: χρεώνεται επίσκεψη, εκτός από τις δωρεάν του μήνα. Ο προπονητής επιλέγει πάντα αν θα χρεώσει. Ο αθλητής παίρνει ειδοποίηση στο κινητό 1 ώρα πριν από κάθε κράτηση.</p>
+      <p class="tiny muted" style="margin:0 0 10px">Μετά το όριο χρεώνεται επίσκεψη (εκτός από τις δωρεάν).</p>
       <label class="check" style="margin:4px 0 14px"><input type="checkbox" name="booking_requires_sub" ${g.booking_requires_sub !== false ? 'checked' : ''}>Κράτηση μόνο με ενεργή συνδρομή</label>${save}`)}
     ${sec('home', 'Αρχική σελίδα', 'Πότε «χάνεται» ένας αθλητής, πότε θέλει νέο πρόγραμμα', `<div class="form-grid">
         <div class="field"><label>«Χάνεται» όταν λείπει πάνω από (ημέρες)</label><input name="away_days" type="number" min="3" max="90" value="${g.away_days ?? 10}"></div>
         <div class="field"><label>Νέο πρόγραμμα μετά από (εβδομάδες)</label><input name="program_weeks" type="number" min="1" max="26" value="${g.program_weeks ?? 4}"></div>
         <div class="field"><label>«Τελειώνει σύντομα» όταν μένουν (προπονήσεις)</label><input name="program_soon" type="number" min="1" max="10" value="${g.program_soon ?? 2}"></div></div>
-      <p class="tiny muted" style="margin:0 0 10px">Όσοι τελειώνουν σύντομα φαίνονται στο «Νέο πρόγραμμα» με το πότε έρχονται, και με 📋 στα επόμενα τμήματα, για να ετοιμάσετε πρόγραμμα από πριν.
-        Ποιες κάρτες φαίνονται στην Αρχική το αλλάζετε από το ⚙ πάνω δεξιά στην Αρχική.</p>${save}`)}
+      <p class="tiny muted" style="margin:0 0 10px">Ποιες κάρτες φαίνονται στην Αρχική αλλάζει από το ⚙ στην Αρχική.</p>${save}`)}
     </form>
     ${sec('feat', 'Δυνατότητες', 'Τι εμφανίζεται στα μενού', `
-      <p class="small muted" style="margin:0 0 6px">Κλείστε ό,τι δεν χρησιμοποιείτε και θα κρυφτεί από τα μενού, για εσάς και για τους αθλητές.</p>
+      <p class="small muted" style="margin:0 0 6px">Ό,τι κλείσετε κρύβεται από τα μενού.</p>
       <div class="rows">${FEATURES.map(f => { const ok = TIER_RANK[g.tier] >= TIER_RANK[f.t];
         return `<div class="mrow" style="cursor:default"><div class="grow"><b>${esc(f.l)}</b>${ok ? '' : ` <span class="badge b-muted">${icon('lock', 'sm')}${TIERS[f.t]}</span>`}
           <div class="tiny muted">${esc(f.d)}</div>${f.k === 'shop' && ok ? `<a class="small" href="#/shop">Διαχείριση προϊόντων →</a>` : ''}</div>
           <label class="switch"><input type="checkbox" data-feat="${f.k}" ${ok && (g.features || {})[f.k] !== false ? 'checked' : ''} ${ok ? '' : 'disabled'}><i></i></label></div>`; }).join('')}</div>
       ${g.tier !== 'pro' ? `<p class="tiny muted" style="margin:8px 0 0">Για αναβάθμιση πακέτου στείλτε μας μήνυμα από τα Μηνύματα → Υποστήριξη.</p>` : ''}`)}
     <div class="card row between nowrap"><div><h3 style="margin:0">QR εγγραφής αθλητών</h3>
-      <p class="small muted" style="margin:4px 0 0">Ο αθλητής σκανάρει, φτιάχνει λογαριασμό και μπαίνει κατευθείαν στη σχολή.</p></div>
+      <p class="small muted" style="margin:4px 0 0">Ο αθλητής σκανάρει και μπαίνει στη σχολή.</p></div>
       <button class="btn secondary small" id="jqS">${icon('qr', 'sm')}Εμφάνιση</button></div>
     ${sec('friends', `${icon('gift', 'sm')} Οι φίλοι μου`, 'Σύστησε την εφαρμογή, κέρδισε 1 μήνα πάγιο', `
-      <p class="small muted" style="margin:0 0 10px">Σύστησε την εφαρμογή σε άλλη σχολή: γράψε το email του ιδιοκτήτη και του στέλνουμε πρόσκληση. Όταν ενεργοποιηθεί και πληρώσει τον πρώτο της μήνα,
-        κερδίζεις <b>1 μήνα πάγιο δωρεάν</b> (η χρέωση ανά αθλητή μένει). Ισχύει για νέες σχολές: αν ο φίλος γράφτηκε ήδη, μέχρι 30 ημέρες από την εγγραφή του.</p>
+      <p class="small muted" style="margin:0 0 10px">Γράψε το email του ιδιοκτήτη μιας άλλης σχολής. Όταν πληρώσει τον πρώτο του μήνα, κερδίζεις <b>1 μήνα πάγιο δωρεάν</b>.</p>
       <form class="row nowrap" id="frF"><input name="email" type="email" required placeholder="email φίλου" class="grow" inputmode="email"><button class="btn">${icon('send', 'sm')}Πρόσκληση</button></form>
       <div id="frL" style="margin-top:10px"></div>
       <p class="tiny" style="margin:8px 0 0"><button type="button" class="link-btn" id="frLink">${icon('qr', 'sm')} Ο σύνδεσμος πρόσκλησής μου</button></p>`)}
@@ -1972,8 +1971,7 @@ routes.settings = async (view, arg) => {
         ${P0 ? `<div class="kpi"><b>${money(P0.amount)}</b><span>προηγούμενη · ${P0.active_athletes} αθλητές</span></div>` : ''}</div>
       ${B.referral_free ? `<p class="small" style="margin:0 0 6px"><span class="badge b-ok">${icon('gift', 'sm')}Δώρο σύστασης</span> Σε αυτή την περίοδο το πάγιο είναι 0 €.</p>` : ''}
       <p class="small muted" style="margin:0">Πακέτο <b>${TIERS[g.tier] || g.tier}</b> · περίοδος ${fmtDate(B.period_from)} – ${fmtDate(addDays(B.period_to || todayISO(), -1))}. ${billRule(B)}
-        Ενεργός είναι όποιος έχει έστω μία παρουσία μέσα στην περίοδο. Τιμές χωρίς ΦΠΑ.</p>`)}
-    <div class="card small muted">${icon('trend', 'sm')} Οι προτάσεις κιλών ρυθμίζονται ανά άσκηση μέσα στο πρόγραμμα (Αυτόματα / Σταθερά).</div>`;
+        Ενεργός = τουλάχιστον μία παρουσία στην περίοδο. Τιμές χωρίς ΦΠΑ.</p>`)}`;
   $$('details.set-sec', view).forEach(d => d.addEventListener('toggle', () => d.open ? SET_OPEN.add(d.dataset.sec) : SET_OPEN.delete(d.dataset.sec)));
   $('#jqS').onclick = joinQrSheet;
   $('#setupOpen').onclick = setupSheet;
@@ -3070,14 +3068,13 @@ routes.cplans = async view => {
     q(sb.from('class_plans').select('id, name, rounds, round_rest, class_type_id, class_types(name, color), class_plan_items(sets, mode, seconds, reps, rest_sec)')
       .eq('gym_id', st.cur.gym_id).is('session_id', null).order('name')),
     q(sb.from('class_types').select('id, name').eq('gym_id', st.cur.gym_id).eq('active', true).order('name'))]);
-  view.innerHTML = `<div class="head-row"><p class="small muted" style="margin:0">Προγράμματα για ομαδικά μαθήματα. Τα ξεκινάτε από Τμήματα → ώρα μαθήματος.</p>
-      <button class="btn small" id="ncp">${icon('plus', 'sm')}Νέο</button></div>
+  view.innerHTML = `<div class="head-row" style="justify-content:flex-end"><button class="btn small" id="ncp">${icon('plus', 'sm')}Νέο</button></div>
     ${ps.length ? `<div class="card rows">${ps.map(p => `<a class="mrow tap" href="#/cplan/${p.id}" style="text-decoration:none;color:inherit">
       <span class="ses-dot" style="background:${esc(p.class_types?.color || 'var(--muted-2)')}"></span>
       <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(p.name)}</b>
         <div class="tiny muted">${p.class_types ? esc(p.class_types.name) + ' · ' : ''}${p.class_plan_items.length} βήματα${p.rounds > 1 ? ' · ' + p.rounds + ' γύροι' : ''} · ~${Math.round(cpDuration(p, p.class_plan_items) / 60)}′</div></div>${icon('right', 'sm')}</a>`).join('')}</div>`
       : `<div class="card empty">${icon('timer')}<p>Κανένα πρότυπο μαθήματος ακόμα.</p></div>`}`;
-  $('#ncp').onclick = () => sheet('Νέο πρότυπο μαθήματος', `<form id="nf"><div class="field"><label>Όνομα</label><input name="n" required placeholder="π.χ. Kick box · Κυκλική"></div>
+  $('#ncp').onclick = () => sheet('Νέο πρότυπο μαθήματος', `<form id="nf"><div class="field"><label>Περιγραφή</label><input name="n" required placeholder="π.χ. Kick box · Κυκλική"></div>
     ${cts.length ? `<div class="field"><label>Τμήμα</label><select name="ct"><option value="">—</option>${cts.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>` : ''}
     <button class="btn block">Δημιουργία</button></form>`, (el, close) => {
     $('#nf', el).onsubmit = async e => { e.preventDefault(); close();
@@ -3107,12 +3104,12 @@ routes.cplan = async (view, id) => {
       <h1 style="margin-bottom:4px">${esc(p.name)}</h1>
       <p class="small muted" style="margin-top:0">${p.class_types ? esc(p.class_types.name) : 'Χωρίς τμήμα'}${p.class_sessions ? ' · ' + fmtDateDay(athDay(p.class_sessions.starts_at)) + ' ' + hhmm(p.class_sessions.starts_at) : ' · πρότυπο'} · διάρκεια ~${Math.max(1, Math.round(total / 60))}′</p>
       <button class="btn block big-play" id="play" ${p.items.length ? '' : 'disabled'}>${icon('play')}Έναρξη μαθήματος</button>
-      <div class="card"><div class="form-grid">
-        <div class="field"><label>Όνομα</label><input data-pf="name" value="${esc(p.name)}"></div>
-        ${isTpl && cts.length ? `<div class="field"><label>Τμήμα</label><select data-pf="class_type_id"><option value="">—</option>${cts.map(c => `<option value="${c.id}" ${c.id === p.class_type_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
+      <div class="card"><div class="form-grid cols-2x">
+        <div class="field" style="grid-column:1/-1"><label>Περιγραφή</label><input data-pf="name" value="${esc(p.name)}"></div>
+        ${isTpl && cts.length ? `<div class="field" style="grid-column:1/-1"><label>Τμήμα</label><select data-pf="class_type_id"><option value="">—</option>${cts.map(c => `<option value="${c.id}" ${c.id === p.class_type_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>` : ''}
         <div class="field"><label>Γύροι</label><input data-pf="rounds" type="number" min="1" max="50" inputmode="numeric" value="${p.rounds}"></div>
-        <div class="field"><label>Διάλειμμα γύρων (δευτ.)</label><input data-pf="round_rest" type="number" min="0" step="15" inputmode="numeric" value="${p.round_rest || ''}" placeholder="0"></div></div>
-        <p class="tiny muted" style="margin:6px 0 0">Με 1 γύρο το πρόγραμμα γίνεται μία φορά. Με περισσότερους, όλη η λίστα επαναλαμβάνεται.</p></div>
+        <div class="field"><label>Διάλειμμα (δευτ.)</label><input data-pf="round_rest" type="number" min="0" step="15" inputmode="numeric" value="${p.round_rest || ''}" placeholder="0"></div></div>
+</div>
       <div class="card"><b>Βήματα <span class="muted small">${p.items.length}</span></b>
         ${p.items.map((it, i) => `<div data-it="${it.id}" style="padding:12px 0;border-top:1px solid var(--line);margin-top:${i ? 0 : 10}px">
           <div class="row nowrap"><span class="pick-n" style="background:var(--muted-2)">${i + 1}</span>
@@ -3125,7 +3122,7 @@ routes.cplan = async (view, id) => {
         <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" id="addEx">${icon('plus', 'sm')}Ασκήσεις</button>
           <button class="btn ghost grow" id="addFree">${icon('plus', 'sm')}Ελεύθερο βήμα</button>
           <button class="btn ghost grow" id="addTpl">${icon('list', 'sm')}Από πρότυπο</button></div>
-        <p class="tiny muted" style="margin:6px 0 0">Ελεύθερο βήμα: π.χ. «Ζέσταμα», «Σχοινάκι», «Shadow boxing». Με επαναλήψεις η οθόνη περιμένει να πατήσετε «Επόμενο».</p></div>
+</div>
       <div class="row" style="gap:8px">${isTpl ? '' : `<button class="btn secondary small grow" id="asTpl">Ως πρότυπο</button>`}
         <button class="btn ghost small grow" id="delP" style="color:var(--bad)">${icon('x', 'sm')}Διαγραφή</button></div>`;
     bind();
@@ -3265,7 +3262,7 @@ async function classSetup(view) {
   const draw = () => {
     const V = $('#sv');
     if (mode === 'act') {
-      V.innerHTML = `<p class="small muted" style="margin-top:0">Πατήστε μια ώρα για να την αλλάξετε ή το «+» κάτω από μια ημέρα για νέα ώρα. Η αλλαγή ώρας περνάει σε όλες τις ημέρες που έχουν την ίδια ώρα.</p>` + (types.map(t => `
+      V.innerHTML = (types.map(t => `
         <div class="card" style="border-left:4px solid ${esc(t.color)}${t.active ? '' : ';opacity:.6'}">
           <div class="row between nowrap"><div style="min-width:0"><b>${esc(t.name)}</b> <span class="badge ${t.kind === 'group' ? 'b-info' : 'b-brand'}">${t.kind === 'group' ? 'Με θέσεις' : 'Personal 1-1'}</span>${t.has_program ? ' <span class="badge b-ok">Με πρόγραμμα</span>' : ''}${t.auto_attend ? ' <span class="badge b-muted">Αυτόματη παρουσία</span>' : ''}
             ${t.active ? '' : '<span class="badge b-muted">ανενεργό</span>'}
@@ -3354,14 +3351,14 @@ async function classSetup(view) {
       <div class="field"><label>Όνομα</label><input name="name" required value="${esc(t.name || '')}" placeholder="π.χ. Kickboxing"></div>
       <div class="field"><label>Είδος</label><div class="seg" id="kind"><button type="button" data-k="group" class="${t.kind === 'group' ? 'active' : ''}">Με ώρες & θέσεις</button>
         <button type="button" data-k="personal" class="${t.kind === 'personal' ? 'active' : ''}">Personal 1-1</button></div></div>
-      <div class="form-grid"><div class="field" id="capF"><label>Θέσεις</label><input name="capacity" type="number" min="1" value="${t.capacity}"></div>
+      <div class="form-grid cols-2x"><div class="field" id="capF"><label>Θέσεις</label><input name="capacity" type="number" min="1" value="${t.capacity}"></div>
         <div class="field"><label>Διάρκεια (λεπτά)</label><input name="duration_min" type="number" min="10" step="5" value="${t.duration_min}"></div>
         <div class="field"><label>Χρώμα</label><input name="color" type="color" value="${esc(t.color)}"></div>
-        <div class="field"><label>Τιμή μεμονωμένης (€)</label><input name="dropin_price" type="number" step="0.5" min="0" inputmode="decimal" value="${t.dropin_price ?? ''}" placeholder="—"></div></div>
+        <div class="field"><label>Μεμονωμένη (€)</label><input name="dropin_price" type="number" step="0.5" min="0" inputmode="decimal" value="${t.dropin_price ?? ''}" placeholder="—"></div></div>
       <label class="check" style="margin:4px 0 4px"><input type="checkbox" name="has_program" ${t.has_program ? 'checked' : ''}>Με πρόγραμμα ασκήσεων</label>
-      <p class="tiny muted" style="margin:0 0 10px">Π.χ. Gym, Calisthenics, Personal. Χωρίς πρόγραμμα (Kick box, Pilates) ο αθλητής δεν καταγράφει τίποτα: μετράει η παρουσία.</p>
+      <p class="tiny muted" style="margin:0 0 10px">Χωρίς πρόγραμμα (π.χ. Kick box) μετράει μόνο η παρουσία.</p>
       <label class="check" style="margin:4px 0 4px"><input type="checkbox" name="auto_attend" ${t.auto_attend ? 'checked' : ''}>Αυτόματη παρουσία</label>
-      <p class="tiny muted" style="margin:0 0 10px">Όποιος κλείνει θέση μετράει ότι ήρθε και χρεώνεται η επίσκεψη. Δεν χρειάζεται να παίρνετε παρουσίες.</p>
+      <p class="tiny muted" style="margin:0 0 10px">Η κράτηση μετράει ως παρουσία.</p>
       <div class="field"><label>Προπονητής</label><select name="coach_id"><option value="">—</option>${coaches.map(c => `<option value="${c.id}" ${c.id === t.coach_id ? 'selected' : ''}>${esc(c.full_name)}</option>`).join('')}</select></div>
       ${isNew ? '' : `<label class="check" style="margin:4px 0 12px"><input type="checkbox" name="active" ${t.active ? 'checked' : ''}>Ενεργό</label>`}
       <button class="btn block">Αποθήκευση</button></form>`, (el, close) => {
@@ -3565,8 +3562,8 @@ function memState(ms) {   // κατάσταση στον client για τον α
   return { cur, valid: valid.length > 0, until, next };
 }
 routes.plans = async view => {
-  view.innerHTML = `<div class="head-row"><h1>Πακέτα</h1>${has('shop') ? `<a class="btn secondary small" href="#/shop">${icon('bag', 'sm')}Βιτρίνα</a>` : ''}</div>
-    <p class="small muted" style="margin:-4px 0 10px">Τα πακέτα που πουλάτε (τιμοκατάλογος). Τυπώνονται για να τα δίνετε σε αθλητές.</p><div id="sc"></div>`;
+  view.innerHTML = `<div class="head-row"><h1>Πακέτα ${help('plans')}</h1>${has('shop') ? `<a class="btn secondary small" href="#/shop">${icon('bag', 'sm')}Βιτρίνα</a>` : ''}</div>
+    <div id="sc"></div>`;
   await SUBS.plans($('#sc'));
 };
 routes.subs = async (view, sub) => {
@@ -3574,8 +3571,7 @@ routes.subs = async (view, sub) => {
   view.innerHTML = `<div class="head-row"><h1>Ταμείο ${help('subs')}</h1></div>
     <div class="seg">${[['status', 'Συνδρομές'], ['payments', 'Πληρωμές']].map(([k, l]) =>
       `<button data-s="${k}" class="${k === sub ? 'active' : ''}">${l}</button>`).join('')}</div>
-    <p class="small muted" style="margin:-4px 0 10px">${{ status: 'Ποιος έχει ενεργή συνδρομή, ποιος λήγει και ποιος χρωστάει. Πατήστε αθλητή για ανανέωση ή πληρωμή.',
-      payments: 'Τι εισπράχθηκε κάθε μήνα, ανά τρόπο πληρωμής και ανά ημέρα.' }[sub]}</p><div id="sc"></div>`;
+    <div id="sc"></div>`;
   $$('[data-s]', view).forEach(b => b.onclick = () => location.hash = '#/subs/' + b.dataset.s);
   await SUBS[sub]($('#sc'));
 };
@@ -4004,8 +4000,8 @@ routes.shop = async view => {
 };
 async function shopAdmin(view) {
   const ps = await q(sb.from('products').select('*').eq('gym_id', st.cur.gym_id).order('sort_order').order('name'));
-  view.innerHTML = `<div class="head-row"><h1>Βιτρίνα</h1><button class="btn small" id="pNew">${icon('plus', 'sm')}Προϊόν</button></div>
-    <p class="small muted" style="margin:-4px 0 10px">Προϊόντα που πουλάτε στη σχολή (ρούχα, γάντια, συμπληρώματα…). Οι αθλητές τα βλέπουν στο μενού «Βιτρίνα», χωρίς αγορά μέσα από την εφαρμογή.</p>
+  view.innerHTML = `<div class="head-row"><h1>Βιτρίνα ${help('shopAdmin')}</h1><button class="btn small" id="pNew">${icon('plus', 'sm')}Προϊόν</button></div>
+
     ${has('shop') ? '' : `<div class="card" style="border-color:var(--warn-line);background:var(--warn-soft)">Η βιτρίνα είναι κλειστή και οι αθλητές δεν τη βλέπουν. Ανοίγει από τις <a href="#/settings">Ρυθμίσεις → Δυνατότητες</a>.</div>`}
     ${ps.length ? `<div class="card rows">${ps.map(p => `<div class="mrow" data-p="${p.id}">${prodImg(p, 'sm')}
       <div class="grow" style="min-width:0"><b class="ellipsis">${esc(p.name)}</b>
