@@ -2415,13 +2415,13 @@ routes.me = async view => {
   const pr = (stat[0]?.programs || []).find(x => x.id === stat[0]?.next_program_id);
   const now = Date.now(), up = ss.filter(x => ['booked', 'attended'].includes(x.my_status) && !x.cancelled && new Date(x.ends_at).getTime() > now)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const { cur, valid } = memState(ms);
+  const { cur, valid, until } = memState(ms);
   const pays = await q(sb.from('payments').select('amount').eq('member_id', id));
   const bal = ms.filter(m => m.status !== 'cancelled').reduce((a, m) => a + +m.price, 0) - pays.reduce((a, x) => a + +x.amount, 0);
   const debt = bal > 0.009 ? ` <span class="badge b-bad">υπόλοιπο ${money(bal)}</span>` : '';
   const first = (st.cur.full_name || '').split(/\s+/)[0];
   const sub = !cur ? '' : !valid ? `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit"><span class="badge ${SUB.expired[0]}">${cur.status === 'frozen' ? 'Σε πάγωμα' : 'Η συνδρομή έληξε'}</span><span class="grow small muted">Επικοινώνησε με τη σχολή</span>${debt}${icon('right', 'sm')}</a>`
-    : `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit">${icon('wallet', 'sm')}<span class="grow small">${esc(cur.plan_name)} · ${cur.kind === 'visits' ? `${cur.visits_total - cur.visits_used} επισκέψεις` : cur.end_date ? 'έως ' + fmtDate(cur.end_date) : ''}</span>${debt}${icon('right', 'sm')}</a>`;
+    : `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit">${icon('wallet', 'sm')}<span class="grow small">${esc(cur.plan_name)} · ${cur.kind === 'visits' ? `${cur.visits_total - cur.visits_used} επισκέψεις` : until ? 'ενεργή έως ' + fmtDate(until) : ''}</span>${debt}${icon('right', 'sm')}</a>`;
   view.innerHTML = `<h1>Γεια σου${first ? ' ' + esc(first) : ''}!</h1>
     <div class="home-big">${has('training') ? `
       <a class="big-tile primary" href="#/today">${icon('play')}<b>Έναρξη προπόνησης</b><span>${pr ? `${pr.activity ? esc(pr.activity) + ' · ' : ''}Πρόγραμμα ${pr.seq || ''} · ${Math.min((pr.done || 0) + 1, pr.total || 0)} από ${pr.total || ''}` : 'Ξεκίνα την προπόνησή σου'}</span></a>` : ''}${has('classes') ? `
@@ -3523,9 +3523,24 @@ routes.book = async view => {
 // =====================================================================
 function memState(ms) {   // κατάσταση στον client για τον αθλητή
   const t = todayISO();
-  const valid = ms.filter(s => s.status === 'active' && s.start_date <= t && (!s.end_date || s.end_date >= t) && (s.kind === 'time' || s.visits_used < s.visits_total));
+  const valid = ms.filter(s => s.status === 'active' && s.start_date <= t && (!s.end_date || s.end_date >= t) && (s.kind === 'time' || s.visits_used < s.visits_total))
+    .sort((a, b) => (a.end_date || '9999').localeCompare(b.end_date || '9999'));   // τρέχουσα = αυτή που λήγει πρώτη
   const cur = valid[0] || ms.find(s => s.status === 'frozen') || ms.filter(s => s.status !== 'cancelled')[0];
-  return { cur, valid: valid.length > 0 };
+  // «Ενεργή έως»: συνεχόμενες προπληρωμένες χρονικές συνδρομές με ίδιες δραστηριότητες (ίδιο με cover_until στη βάση)
+  let until = cur?.end_date || null; const next = [];
+  if (cur && cur.kind === 'time' && cur.status === 'active' && until) {
+    const sameActs = (a, b) => !a?.length || !b?.length || (a.length === b.length && a.every(x => b.includes(x)));
+    for (;;) {
+      const n = ms.filter(s => s.id !== cur.id && s.status === 'active' && s.kind === 'time' && s.end_date > until
+        && s.start_date <= addDays(until, 1) && sameActs(s.activity_ids, cur.activity_ids))
+        .sort((a, b) => b.end_date.localeCompare(a.end_date))[0];
+      if (!n) break;
+      until = n.end_date;
+    }
+    ms.filter(s => s.id !== cur.id && s.status === 'active' && s.kind === 'time' && s.start_date > cur.start_date && s.end_date <= until
+      && sameActs(s.activity_ids, cur.activity_ids)).sort((a, b) => a.start_date.localeCompare(b.start_date)).forEach(s => next.push(s));
+  }
+  return { cur, valid: valid.length > 0, until, next };
 }
 routes.plans = async view => {
   view.innerHTML = `<div class="head-row"><h1>Πακέτα</h1>${has('shop') ? `<a class="btn secondary small" href="#/shop">${icon('bag', 'sm')}Βιτρίνα</a>` : ''}</div>
@@ -3897,11 +3912,11 @@ routes.card = async view => {
     q(sb.from('membership_plans').select('*').eq('gym_id', st.cur.gym_id).eq('active', true).order('sort_order').order('price')),
     q(sb.from('class_types').select('id, name').eq('gym_id', st.cur.gym_id))
   ]);
-  const { cur, valid } = memState(ms), msgOn = has('messages');
+  const { cur, valid, until, next } = memState(ms), msgOn = has('messages');
   const ctN = Object.fromEntries(cts.map(c => [c.id, c.name]));
   const pDur = p => p.kind === 'time' ? `${p.months} ${p.months === 1 ? 'μήνας' : 'μήνες'}` : `${p.visits} ${p.visits === 1 ? 'επίσκεψη' : 'επισκέψεις'}${p.valid_days ? ` · ισχύ ${p.valid_days} ημέρες` : ''}`;
   const bal = ms.filter(m => m.status !== 'cancelled').reduce((a, m) => a + +m.price, 0) - ps.reduce((a, p) => a + +p.amount, 0);
-  const left = cur?.end_date ? Math.round((new Date(cur.end_date + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 864e5) : null;
+  const left = until ? Math.round((new Date(until + 'T12:00:00') - new Date(todayISO() + 'T12:00:00')) / 864e5) : null;
   const status = !cur ? 'none' : cur.status === 'frozen' ? 'frozen' : !valid ? 'expired'
     : ((left != null && left <= 7) || (cur.kind === 'visits' && cur.visits_total - cur.visits_used <= 2)) ? 'expiring' : 'active';
   view.innerHTML = `<h1>Η συνδρομή μου ${help('mysub')}</h1>
@@ -3911,7 +3926,9 @@ routes.card = async view => {
       ${cur ? `<h2 style="margin:10px 0 4px">${esc(cur.plan_name)}</h2>
         ${cur.kind === 'visits' ? `<div class="row between small"><span>Επισκέψεις</span><b>${cur.visits_total - cur.visits_used} από ${cur.visits_total}</b></div>
           <div class="meter" style="margin:6px 0 8px"><i style="width:${100 * (cur.visits_total - cur.visits_used) / cur.visits_total}%;background:var(--brand)"></i></div>` : ''}
-        ${cur.end_date ? `<div class="small">Ισχύει ${fmtDate(cur.start_date)} – <b>${fmtDate(cur.end_date)}</b>${left != null && left >= 0 ? ` · απομένουν ${left} ημέρες` : ''}</div>` : ''}
+        ${until ? `<div class="sub-until">${valid ? 'Ενεργή έως' : 'Έληξε στις'} <b>${fmtDate(until)}</b>${left != null && left >= 0 ? ` <span class="small muted">· απομένουν ${left} ημέρες</span>` : ''}</div>
+          <div class="tiny muted" style="margin-top:2px">Τρέχουσα: ${fmtDate(cur.start_date)} – ${fmtDate(cur.end_date)}${next.length ? ` · <button class="linkbtn tiny" id="subNext">+${next.length} ${next.length === 1 ? 'προπληρωμένη' : 'προπληρωμένες'}</button>` : ''}</div>
+          ${next.length ? `<div id="subNextL" class="sub-next" hidden>${[cur, ...next].map((x, i) => `<div class="row between small"><span>${i ? '' : '▸ '}${fmtDate(x.start_date)} – ${fmtDate(x.end_date)}</span><span class="muted">${i ? 'προπληρωμένη' : 'τρέχουσα'}</span></div>`).join('')}</div>` : ''}` : ''}
         ${cur.status === 'frozen' ? `<p class="small">Σε πάγωμα από ${fmtDate(cur.frozen_from)}. Η λήξη θα μετατεθεί.</p>` : ''}`
       : '<p class="muted">Δεν υπάρχει συνδρομή. Επικοινωνήστε με τη σχολή.</p>'}
       </div>
@@ -3929,6 +3946,7 @@ routes.card = async view => {
           ${msgOn ? `<button class="btn ${mine ? '' : 'secondary'} small" data-want="${p.id}">${mine ? 'Ανανέωση' : 'Το θέλω'}</button>` : ''}</div></div>`; }).join('')}</div>` : ''}
     <div class="card pk-ask"><div class="grow"><b>Ανανέωση ή αλλαγή πακέτου;</b><div class="small muted">${msgOn ? 'Στείλε με ένα πάτημα μήνυμα στη σχολή και θα σε ενημερώσουν.' : 'Μίλησε με τη σχολή.'}</div></div>
       ${msgOn ? `<button class="btn small" id="askRenew">${icon('send', 'sm')}Μήνυμα</button>` : ''}</div>`;
+  if ($('#subNext')) $('#subNext').onclick = () => { const l = $('#subNextL'); l.hidden = !l.hidden; };
   if ($('#askRenew')) $('#askRenew').onclick = () => askSchool(cur ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${cur.plan_name}).` : 'Γεια σας! Θα ήθελα να ξεκινήσω συνδρομή. Ποιο πακέτο μου προτείνετε;');
   $$('[data-want]', view).forEach(b => b.onclick = () => { const p = plans.find(x => x.id === b.dataset.want), mine = cur && cur.plan_id === p.id;
     askSchool(mine ? `Γεια σας! Θα ήθελα να ανανεώσω τη συνδρομή μου (${p.name}, ${money(p.price)}).` : `Γεια σας! Θα ήθελα το πακέτο «${p.name}» (${money(p.price)}).`); });
