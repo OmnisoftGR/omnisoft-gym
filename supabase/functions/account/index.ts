@@ -13,6 +13,8 @@ const CORS = {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const APP = "https://omnisoftgr.github.io/omnisoft-gym/";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// Κλητική μικρού ονόματος για τα email: «Νίκος Παπάς» → «Νίκο»
+const voc = (n: string) => (String(n || "").trim().split(/\s+/)[0] || "").replace(/(?<=\p{L}{2})[ςσΣsS]$/u, "");
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -66,7 +68,7 @@ Deno.serve(async (req) => {
         }
         let status = "sent";
         const { error } = await admin.auth.admin.inviteUserByEmail(m.email, {
-          redirectTo: APP, data: { invited_member: true, gym_name: g.name, member_name: m.full_name || "" },
+          redirectTo: APP, data: { invited_member: true, gym_name: g.name, member_name: voc(m.full_name) },
         });
         if (error) {
           // Υπάρχει ήδη λογαριασμός χωρίς είσοδο: ξαναστέλνουμε σύνδεσμο ορισμού κωδικού

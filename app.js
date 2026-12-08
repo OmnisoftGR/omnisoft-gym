@@ -80,6 +80,8 @@ function clearTimers() {
   st.timers.forEach(t => clearInterval(t)); st.timers = [];
   (st.cleanup || []).forEach(f => { try { f(); } catch {} }); st.cleanup = [];
 }
+// Κλητική μικρού ονόματος: «Νίκος» → «Νίκο», «Γιάννης» → «Γιάννη», «Nikos» → «Niko» (μόνο το τελικό ς/s)
+const voc = name => (String(name || '').trim().split(/\s+/)[0] || '').replace(/(?<=\p{L}{2})[ςσΣsS]$/u, '');
 const money = v => (+v || 0).toLocaleString('el-GR', { style: 'currency', currency: 'EUR' });
 const SUB = { active: ['b-ok', 'Ενεργή'], expiring: ['b-warn', 'Λήγει σύντομα'], expired: ['b-bad', 'Ληγμένη'],
               none: ['b-muted', 'Χωρίς συνδρομή'], frozen: ['b-info', 'Σε πάγωμα'] };
@@ -368,7 +370,7 @@ function renderNoGym() {
 // Καλωσόρισμα αθλητή την πρώτη φορά: εγκατάσταση → ειδοποιήσεις → προφίλ. Κάθε βήμα παραλείπεται.
 async function renderWelcome() {
   applyTheme(st.cur);
-  const id = st.cur.member_id, first = (st.cur.full_name || '').split(/\s+/)[0];
+  const id = st.cur.member_id, first = voc(st.cur.full_name);
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), android = /android/i.test(navigator.userAgent);
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const steps = [];
@@ -996,7 +998,7 @@ routes.home = async view => {
     $$('[data-ses]', R).forEach(b => b.onclick = () => sessionSheet(live.find(x => x.session_id === b.dataset.ses), () => route()));
     $$('[data-pay]', R).forEach(b => b.onclick = async () => { const D = await SUBS.load(); SUBS.memberSheet(b.dataset.pay, D); });
     $$('[data-msg]', R).forEach(b => b.onclick = () => { const id = b.dataset.msg, bd = H.birthdays.find(x => x.member_id === id && x.in_days === 0);
-      const first = (RM[id]?.full_name || bd?.name || '').split(/\s+/)[0];
+      const first = voc(RM[id]?.full_name || bd?.name);
       quickMsg(id, RM[id]?.full_name || bd?.name || '', bd ? `Χρόνια πολλά ${first}! 🎉 Να είσαι πάντα υγιής και δυνατός/ή. Σε περιμένουμε!`
         : `Γεια σου ${first}! Σε χάσαμε τελευταία, όλα καλά; Σε περιμένουμε στη σχολή 💪`); });
   };
@@ -1016,7 +1018,7 @@ routes.home = async view => {
         <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(r.full_name)}</b><div class="tiny muted">${whenK(k)} · ${esc(n)}</div></div></a>
         ${msg && k === 0 ? `<button class="icon-btn" data-ndm="${r.athlete_id}" title="Ευχές" aria-label="Ευχές">${icon('chat', 'sm')}</button>` : ''}</div>`).join('')}</div>`;
       if ($('#ndAll')) $('#ndAll').onclick = () => { allN = true; drawN(); };
-      $$('[data-ndm]').forEach(b => b.onclick = () => { const r = RM[b.dataset.ndm], first = r.full_name.split(/\s+/)[0];
+      $$('[data-ndm]').forEach(b => b.onclick = () => { const r = RM[b.dataset.ndm], first = voc(r.full_name);
         quickMsg(r.athlete_id, r.full_name, `Χρόνια πολλά ${first}! 🎉 Να χαίρεσαι το όνομά σου, πάντα υγεία και δύναμη! 💪`); });
     };
     drawN();
@@ -2449,7 +2451,7 @@ routes.me = async view => {
   const pays = await q(sb.from('payments').select('amount').eq('member_id', id));
   const bal = ms.filter(m => m.status !== 'cancelled').reduce((a, m) => a + +m.price, 0) - pays.reduce((a, x) => a + +x.amount, 0);
   const debt = bal > 0.009 ? ` <span class="badge b-bad">υπόλοιπο ${money(bal)}</span>` : '';
-  const first = (st.cur.full_name || '').split(/\s+/)[0];
+  const first = voc(st.cur.full_name);
   const sub = !cur ? '' : !valid ? `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit"><span class="badge ${SUB.expired[0]}">${cur.status === 'frozen' ? 'Σε πάγωμα' : 'Η συνδρομή έληξε'}</span><span class="grow small muted">Επικοινώνησε με τη σχολή</span>${debt}${icon('right', 'sm')}</a>`
     : `<a class="card row nowrap tap" href="#/card" style="text-decoration:none;color:inherit">${icon('wallet', 'sm')}<span class="grow small">${esc(cur.plan_name)} · ${cur.kind === 'visits' ? `${cur.visits_total - cur.visits_used} επισκέψεις` : until ? 'ενεργή έως ' + fmtDate(until) : ''}</span>${debt}${icon('right', 'sm')}</a>`;
   view.innerHTML = `<h1>Γεια σου${first ? ' ' + esc(first) : ''}!</h1>
@@ -3685,7 +3687,7 @@ const SUBS = {
           <button class="linkbtn small" data-a="cancel" style="color:var(--bad)">Ακύρωση συνδρομής</button>` : ''}
         </div>
       ${contactBtns(m)}`, (el, close) => {
-      const first = m.full_name.split(/\s+/)[0];
+      const first = voc(m.full_name);
       contactBind(el, m, debt ? `Γεια σου ${first}! Σου θυμίζω ότι υπάρχει υπόλοιπο ${money(b)} για τη συνδρομή σου. Μπορείς να το τακτοποιήσεις στην επόμενη επίσκεψή σου.`
         : ['expiring', 'expired'].includes(s.status) && s.end_date ? `Γεια σου ${first}! Η συνδρομή σου ${s.status === 'expired' ? 'έληξε' : 'λήγει'} στις ${fmtDate(s.end_date)}. Θέλεις να την ανανεώσουμε;`
         : `Γεια σου ${first}! `, close);
