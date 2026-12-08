@@ -794,3 +794,6 @@ button.hist-row { cursor: pointer; }
 .sub-until b { font-size: 19px; }
 .sub-next { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--bg-soft, rgba(127,127,127,.08)); display: grid; gap: 4px; }
 .sub-next[hidden] { display: none; }
+/* Κουμπιά επικοινωνίας με αθλητή (Κλήση · Μήνυμα · Viber) */
+.contact-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.contact-btns .btn { flex: 1 1 0; min-width: 90px; justify-content: center; }

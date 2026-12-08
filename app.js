@@ -137,6 +137,7 @@ const IC = {
   wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
   bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/>',
   send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/>',
@@ -1081,6 +1082,35 @@ function quickMsg(memberId, name, text) {
       try { const r = await q(sb.rpc('send_thread_message', { p_gym: st.cur.gym_id, p_body: body, p_member: memberId }));
         pushNotify({ message_id: r.message_id }); close(); toast('Στάλθηκε'); } catch {} };
   });
+}
+
+// Viber: άνοιγμα συνομιλίας με τον αθλητή με έτοιμο κείμενο (draft). Το κείμενο αντιγράφεται και στο πρόχειρο,
+// γιατί κάποιες εκδόσεις του Viber αγνοούν το draft — τότε απλά το επικολλά.
+function viberNum(phone) {
+  let d = String(phone || '').replace(/[^\d+]/g, '');
+  if (d.startsWith('00')) d = '+' + d.slice(2);
+  if (!d.startsWith('+')) d = (d.length === 10 ? '+30' : '+') + d;
+  return d;
+}
+function viberMsg(name, phone, text) {
+  sheet('Viber · ' + name, `<textarea id="vbT" rows="4" style="width:100%">${esc(text)}</textarea>
+    <button class="btn block" id="vbS" style="margin-top:10px;background:#7360f2;border-color:#7360f2">${icon('send', 'sm')}Άνοιγμα στο Viber</button>
+    <p class="tiny muted center" style="margin:6px 0 0">Ανοίγει το Viber στη συνομιλία με ${esc(phone)}. Αν δεν εμφανιστεί το κείμενο, κάντε επικόλληση (έχει αντιγραφεί).</p>`, (el, close) => {
+    $('#vbS', el).onclick = async () => { const body = $('#vbT', el).value.trim();
+      try { await navigator.clipboard.writeText(body); } catch {}
+      close(); location.href = `viber://chat?number=${encodeURIComponent(viberNum(phone))}&draft=${encodeURIComponent(body)}`; };
+  });
+}
+// Κουμπιά επικοινωνίας με αθλητή: Κλήση · Μήνυμα (μέσα στην εφαρμογή) · Viber
+function contactBtns(m) {
+  return `<div class="contact-btns">${m.phone ? `<a class="btn secondary small" href="tel:${esc(m.phone)}">${icon('phone', 'sm')}Κλήση</a>` : ''}
+    ${has('messages') ? `<button class="btn secondary small" data-ct="msg">${icon('chat', 'sm')}Μήνυμα</button>` : ''}
+    ${m.phone ? `<button class="btn secondary small" data-ct="viber">${icon('send', 'sm')}Viber</button>` : ''}</div>`;
+}
+function contactBind(el, m, text, close) {
+  const b1 = $('[data-ct="msg"]', el), b2 = $('[data-ct="viber"]', el);
+  if (b1) b1.onclick = () => { close(); quickMsg(m.id, m.full_name, text); };
+  if (b2) b2.onclick = () => { close(); viberMsg(m.full_name, m.phone, text); };
 }
 
 // Βιβλιοθήκη: ασκήσεις + πρότυπα προγράμματα
@@ -3653,7 +3683,12 @@ const SUBS = {
       <div class="row center" style="gap:18px;margin-top:10px">
         ${cur && cur.status !== 'cancelled' ? `<button class="linkbtn small" data-a="freeze">${cur.status === 'frozen' ? 'Ξεπάγωμα' : 'Πάγωμα'} συνδρομής</button>
           <button class="linkbtn small" data-a="cancel" style="color:var(--bad)">Ακύρωση συνδρομής</button>` : ''}
-        ${m.phone ? `<a class="linkbtn small" href="tel:${esc(m.phone)}">Κλήση ${esc(m.phone)}</a>` : ''}</div>`, (el, close) => {
+        </div>
+      ${contactBtns(m)}`, (el, close) => {
+      const first = m.full_name.split(/\s+/)[0];
+      contactBind(el, m, debt ? `Γεια σου ${first}! Σου θυμίζω ότι υπάρχει υπόλοιπο ${money(b)} για τη συνδρομή σου. Μπορείς να το τακτοποιήσεις στην επόμενη επίσκεψή σου.`
+        : ['expiring', 'expired'].includes(s.status) && s.end_date ? `Γεια σου ${first}! Η συνδρομή σου ${s.status === 'expired' ? 'έληξε' : 'λήγει'} στις ${fmtDate(s.end_date)}. Θέλεις να την ανανεώσουμε;`
+        : `Γεια σου ${first}! `, close);
       $('[data-a="new"]', el).onclick = () => { close(); SUBS.newSheet(id, D); };
       $('[data-a="pay"]', el).onclick = () => { close(); SUBS.paySheet(id, D); };
       const fz = $('[data-a="freeze"]', el);
