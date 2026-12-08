@@ -14,7 +14,13 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const APP = "https://omnisoftgr.github.io/omnisoft-gym/";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // Κλητική μικρού ονόματος για τα email: «Νίκος Παπάς» → «Νίκο»
-const voc = (n: string) => (String(n || "").trim().split(/\s+/)[0] || "").replace(/(?<=\p{L}{2})[ςσΣsS]$/u, "");
+// (σε -ος με τόνο στην προπροτελευταία → -ε: «Αλέξανδρος» → «Αλέξανδρε»· αλλιώς φεύγει μόνο το ς)
+const voc = (name: string) => {
+  const n = String(name || "").trim().split(/\s+/)[0] || "";
+  const m = n.match(/^(.*[άέήίόύώΆΈΉΊΌΎΏ])([^άέήίόύώΆΈΉΊΌΎΏ]*)ο[ςσ]$/);
+  if (m && /[αεηιουω]/.test(m[2])) return m[1] + m[2] + "ε";
+  return n.replace(/(?<=\p{L}{2})[ςσΣsS]$/u, "");
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

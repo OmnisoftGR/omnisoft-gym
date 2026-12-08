@@ -51,7 +51,7 @@ const TIER_RANK = { small: 1, medium: 2, pro: 3 };
 const FEATURES = [
   { k: 'classes', t: 'small', l: 'Τμήματα & ραντεβού', d: 'Ωράρια, κρατήσεις αθλητών, ακυρώσεις.' },
   { k: 'messages', t: 'small', l: 'Μηνύματα', d: 'Συνομιλίες με αθλητές και ανακοινώσεις.' },
-  { k: 'training', t: 'medium', l: 'Ασκήσεις & προγράμματα', d: 'Βιβλιοθήκη, προγράμματα αθλητών και μαθήματος, καταγραφή προπόνησης.' },
+  { k: 'training', t: 'medium', l: 'Ασκήσεις & προγράμματα', d: 'Πρότυπα προγράμματα, ασκήσεις, προγράμματα αθλητών και μαθήματος, καταγραφή προπόνησης.' },
   { k: 'story', t: 'medium', l: 'Story για social', d: 'Ο αθλητής μοιράζεται την προπόνησή του με το λογότυπο της σχολής.' },
   { k: 'shop', t: 'pro', l: 'Βιτρίνα προϊόντων', d: 'Οι αθλητές βλέπουν προϊόντα και τιμές (χωρίς αγορά μέσα από την εφαρμογή).' }
 ];
@@ -81,7 +81,11 @@ function clearTimers() {
   (st.cleanup || []).forEach(f => { try { f(); } catch {} }); st.cleanup = [];
 }
 // Κλητική μικρού ονόματος: «Νίκος» → «Νίκο», «Γιάννης» → «Γιάννη», «Nikos» → «Niko» (μόνο το τελικό ς/s)
-const voc = name => (String(name || '').trim().split(/\s+/)[0] || '').replace(/(?<=\p{L}{2})[ςσΣsS]$/u, '');
+// Κανόνας: σε -ος με τόνο στην προπροτελευταία συλλαβή → -ε (Αλέξανδρος → Αλέξανδρε, Δημήτριος → Δημήτριε)· αλλιώς φεύγει μόνο το ς
+const voc = name => { const n = (String(name || '').trim().split(/\s+/)[0] || '');
+  const m = n.match(/^(.*[άέήίόύώΆΈΉΊΌΎΏ])([^άέήίόύώΆΈΉΊΌΎΏ]*)ο[ςσ]$/);
+  if (m && /[αεηιουω]/.test(m[2])) return m[1] + m[2] + 'ε';
+  return n.replace(/(?<=\p{L}{2})[ςσΣsS]$/u, ''); };
 const money = v => (+v || 0).toLocaleString('el-GR', { style: 'currency', currency: 'EUR' });
 const SUB = { active: ['b-ok', 'Ενεργή'], expiring: ['b-warn', 'Λήγει σύντομα'], expired: ['b-bad', 'Ληγμένη'],
               none: ['b-muted', 'Χωρίς συνδρομή'], frozen: ['b-info', 'Σε πάγωμα'] };
@@ -572,15 +576,19 @@ const HELP = {
     <h4>Τα σημάδια (ετικέτες)</h4><ul>
     <li><span class="badge b-ok">Έτοιμος για αύξηση</span> έβγαλε όλα τα σετ και τις επαναλήψεις σε κάποια άσκηση. Την επόμενη φορά η εφαρμογή του προτείνει λίγο περισσότερα κιλά.</li>
     <li><span class="badge b-bad">Δυσκολεύεται</span> δύο φορές στη σειρά δεν έπιασε τις ελάχιστες επαναλήψεις. Η εφαρμογή προτείνει λιγότερα κιλά. Ίσως αξίζει μια κουβέντα.</li>
-    <li><span class="badge b-info">Τέλος προγράμματος</span> ολοκλήρωσε όλες τις προπονήσεις. Ώρα για νέο πρόγραμμα.</li>
     <li><span class="badge b-warn">Λήγει σύντομα</span> <span class="badge b-bad">Ληγμένη</span> <span class="badge b-muted">Χωρίς συνδρομή</span> η κατάσταση της συνδρομής. <span class="badge b-bad">Οφειλή</span> το βλέπει μόνο ο ιδιοκτήτης.</li></ul>
     <h4>Φίλτρα</h4><ul><li><b>Αθλητές:</b> όλοι οι ενεργοί αθλητές. Όσοι δεν έχουν πρόγραμμα (π.χ. μόνο kick box) δείχνουν πόσες φορές ήρθαν ανά δραστηριότητα τις τελευταίες 4 εβδομάδες.</li>
     <li><b>Προπονητές:</b> ιδιοκτήτες και προπονητές.</li>
     <li><b>Χωρίς λογαριασμό:</b> δεν έχουν συνδεθεί στην εφαρμογή, οπότε τους τυπώνετε το πρόγραμμα.</li>
     <li><b>Ανενεργοί:</b> όσοι σταμάτησαν. Πατήστε για να τους ξαναενεργοποιήσετε.</li></ul>
     <p>Ποιος θέλει νέο πρόγραμμα, ποιος λείπει και ποιου λήγει η συνδρομή φαίνονται στην <b>Αρχική</b>.</p>
-    <h4>Νέα προγράμματα σε πολλούς</h4><p>Με το κουμπί «Νέα προγράμματα» επιλέγετε πολλούς αθλητές μαζί, π.χ. όσους τελείωσαν, και τους δίνετε νέο πρόγραμμα με ένα πάτημα.
-      Η πηγή είναι είτε «Όσα τελείωσαν» (κάθε πρόγραμμα που ολοκλήρωσε ο αθλητής ξαναφτιάχνεται, με τα κιλά της τελευταίας προπόνησης), είτε ένα πρότυπο.</p>
+    <h4>Κατάσταση προγράμματος</h4><ul>
+    <li><span class="badge b-bad">Τελείωσε</span> ολοκλήρωσε το πρόγραμμά του και δεν έχει νέο.</li>
+    <li><span class="badge b-warn">Χωρίς πρόγραμμα</span> έρχεται σε δραστηριότητα με πρόγραμμα, αλλά δεν έχει.</li>
+    <li><span class="badge b-warn">Ίδιο πρόγραμμα</span> κάνει το ίδιο πρόγραμμα πάνω από όσες εβδομάδες ορίσατε στις Ρυθμίσεις → Αρχική σελίδα.</li>
+    <li><span class="badge b-warn">Τελειώνει</span> του μένουν λίγες προπονήσεις (το όριο στις Ρυθμίσεις → Αρχική σελίδα).</li>
+    <li><span class="badge b-ok">Σε εξέλιξη</span> όλα καλά.</li></ul>
+    <p>Το φίλτρο <b>«Θέλουν πρόγραμμα»</b> δείχνει όλους εκτός από «Σε εξέλιξη», με πρώτους όσους τελείωσαν. Το κουμπί <b>«+ Πρόγραμμα»</b> στην κάρτα φτιάχνει νέο κατευθείαν.</p>
     <h4>Τι κάνω από εδώ</h4><ul>
     <li>Πατήστε έναν αθλητή για να δείτε τι θα κάνει την επόμενη φορά (κιλά ανά άσκηση), την πρόοδο και το ιστορικό του.</li>
     <li>Από τη σελίδα του αθλητή γράφετε προπόνηση για λογαριασμό του, π.χ. όταν δεν έχει κινητό, ανοίγετε το πρόγραμμά του ή φτιάχνετε νέο
@@ -715,7 +723,7 @@ function tabsFor(m) {
     t.push(['home', 'Αρχική', 'home'], ['athletes', 'Μέλη', 'users']);
     if (has('classes', m)) t.push(['classes', 'Τμήματα', 'cal']);
     if (m.is_owner) t.push(['subs', 'Ταμείο', 'wallet'], ['plans', 'Πακέτα', 'tag']);
-    if (has('training', m)) t.push(['library', 'Βιβλιοθήκη', 'dumbbell']);
+    if (has('training', m)) t.push(['library', 'Προγράμματα', 'dumbbell']);
     if (has('messages', m)) t.push(['messages', 'Μηνύματα', 'chat']);
   }
   if (m && m.is_athlete && active && !isStaff(m)) {
@@ -1115,10 +1123,10 @@ function contactBind(el, m, text, close) {
   if (b2) b2.onclick = () => { close(); viberMsg(m.full_name, m.phone, text); };
 }
 
-// Βιβλιοθήκη: ασκήσεις + πρότυπα προγράμματα
+// Μενού «Προγράμματα» (πρώην Βιβλιοθήκη): πρότυπα προγράμματα, ασκήσεις, μαθήματα
 routes.library = async (view, sub) => {
-  sub = ['programs', 'cplans'].includes(sub) ? sub : 'exercises';
-  view.innerHTML = `<div class="seg" style="margin-bottom:12px">${[['exercises', 'Ασκήσεις'], ['programs', 'Προγράμματα'], ['cplans', 'Μαθήματα']].map(([k, l]) =>
+  sub = ['exercises', 'cplans'].includes(sub) ? sub : 'programs';
+  view.innerHTML = `<div class="seg" style="margin-bottom:12px">${[['programs', 'Προγράμματα'], ['exercises', 'Ασκήσεις'], ['cplans', 'Μαθήματα']].map(([k, l]) =>
     `<button data-lib="${k}" class="${k === sub ? 'active' : ''}">${l}</button>`).join('')}</div><div id="libc"></div>`;
   $$('[data-lib]', view).forEach(b => b.onclick = () => location.hash = '#/library/' + b.dataset.lib);
   await routes[sub]($('#libc'));
@@ -1127,6 +1135,22 @@ routes.library = async (view, sub) => {
 // =====================================================================
 // Προπονητής: αθλητές
 // =====================================================================
+// Κατάσταση προγράμματος αθλητή (ίδια λογική με την κάρτα «Νέο πρόγραμμα» της Αρχικής).
+// P = { att: Set(όσοι ήρθαν σε δραστηριότητα με πρόγραμμα τις 4 εβδ.), old: {id: από πότε}, soon: όριο «τελειώνει σύντομα» }
+const PSTATE = { done: ['b-bad', 'Τελείωσε', 1], none: ['b-warn', 'Χωρίς πρόγραμμα', 2], old: ['b-warn', 'Ίδιο πρόγραμμα', 3],
+  soon: ['b-warn', 'Τελειώνει', 4], ok: ['b-ok', 'Σε εξέλιξη', 9] };
+function progState(r, P) {
+  if (!r || r.loading || !P) return null;
+  const left = (r.programs || []).filter(p => p.total != null).reduce((a, p) => a + Math.max(0, p.total - (p.done || 0)), 0);
+  if (r.to_renew > 0) return { k: 'done', t: 'Τελείωσε το πρόγραμμα' };
+  if (!r.active_programs) return P.att.has(r.athlete_id) ? { k: 'none', t: 'Δεν έχει πρόγραμμα' } : null;
+  if (P.old[r.athlete_id]) { const w = Math.floor((Date.now() - new Date(P.old[r.athlete_id] + 'T12:00:00')) / (7 * 864e5));
+    return { k: 'old', t: `Ίδιο πρόγραμμα ${w} εβδομάδες` }; }
+  if (left > 0 && left <= P.soon) return { k: 'soon', t: `Μένουν ${left} ${left === 1 ? 'προπόνηση' : 'προπονήσεις'}` };
+  return { k: 'ok', t: `Μένουν ${left} προπονήσεις` };
+}
+const needsProg = st0 => st0 && st0.k !== 'ok';
+
 routes.athletes = async view => {
   const g = st.cur.gym_id;
   // 1) Γρήγορα: μόνο τα μέλη → η λίστα εμφανίζεται αμέσως
@@ -1134,8 +1158,8 @@ routes.athletes = async view => {
   if (!view.isConnected) return;   // άλλαξε σελίδα στο μεταξύ
   const rows = mems.filter(m => m.status === 'active' && m.is_athlete).map(m => ({ athlete_id: m.id, full_name: m.full_name, f: {}, loading: true }));
   const RM = Object.fromEntries(rows.map(r => [r.athlete_id, r]));
-  let F = {}, SS = {}, AC = {};
-  const isDone = r => !r.active_programs && r.to_renew > 0;
+  let F = {}, SS = {}, AC = {}, P = null;
+  const PS = r => progState(r, P), trn = has('training');
   const acLine = id => Object.entries(AC[id] || {}).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
   const MM = Object.fromEntries(mems.map(m => [m.id, m])), inactive = mems.filter(m => m.status !== 'active'),
     staff = mems.filter(m => m.status === 'active' && (m.is_coach || m.is_owner));
@@ -1147,18 +1171,17 @@ routes.athletes = async view => {
     if (FX.sub && (FX.sub === 'act' ? !['active', 'expiring'].includes(s.status) : FX.sub === 'gone' ? !['expired', 'none'].includes(s.status) : s.status !== FX.sub)) return false;
     if (FX.plan && s.plan_name !== FX.plan) return false;
     if (FX.debt && !s.has_debt) return false;
-    if (FX.prog === 'none' && r.active_programs > 0) return false;
-    if (FX.prog === 'done' && !isDone(r)) return false;
+    if (FX.prog && (PS(r)?.k || '') !== FX.prog) return false;
     if (FX.away && !(r.days_absent == null || r.days_absent > +FX.away)) return false;
     return true; };
   view.innerHTML = `
     <div class="head-row"><h1>Μέλη ${help('athletes')}</h1><div class="row nowrap" style="gap:6px">
       <div class="seg mini view-tg" id="vt"><button data-v="list" class="${compact ? 'active' : ''}" title="Λίστα" aria-label="Λίστα">${icon('list', 'sm')}</button><button data-v="cards" class="${compact ? '' : 'active'}" title="Κάρτες" aria-label="Κάρτες">${icon('grid', 'sm')}</button></div>
-      <button class="btn secondary small" id="bulk" title="Νέα προγράμματα σε πολλούς αθλητές">${icon('clip', 'sm')}<span class="hide-sm">Νέα προγράμματα</span></button>
       <button class="btn small" id="addA">${icon('plus', 'sm')}Νέος</button></div></div>
     <div class="row nowrap" style="gap:8px;margin-bottom:10px"><div class="search grow" style="margin:0">${icon('search', 'sm')}<input id="q" placeholder="Αναζήτηση αθλητή"></div><span id="fxB"></span></div>
     <div class="chips" id="flt">
       <button class="chip active" data-f="all">Αθλητές <span class="badge b-muted">${rows.length}</span></button>
+      ${trn ? `<button class="chip" data-f="prog">Θέλουν πρόγραμμα <span class="badge b-warn" id="npCnt">…</span></button>` : ''}
       <button class="chip" data-f="staff">Προπονητές <span class="badge b-muted">${staff.length}</span></button>
       <button class="chip" data-f="nolog">Χωρίς λογαριασμό <span class="badge b-muted">${rows.filter(noLog).length}</span></button>
       <button class="chip" data-f="off">Ανενεργοί <span class="badge b-muted">${inactive.length}</span></button>
@@ -1176,12 +1199,17 @@ routes.athletes = async view => {
       return;
     }
     const fxOn = Object.values(FX).some(v => v);
-    const list = rows.filter(r => (filter === 'all' || (filter === 'nolog' && noLog(r))) && r.full_name.toLowerCase().includes(search) && (!fxOn || (!r.loading && passFX(r))));
-    if (fxOn && rows.some(r => r.loading)) { listEl.innerHTML = '<div class="card empty">Φόρτωση στοιχείων για τα φίλτρα…</div>'; return; }
+    if (trn && $('#npCnt', view)) $('#npCnt', view).textContent = P ? rows.filter(r => needsProg(PS(r))).length : '…';
+    let list = rows.filter(r => (filter === 'all' || (filter === 'nolog' && noLog(r)) || (filter === 'prog' && needsProg(PS(r))))
+      && r.full_name.toLowerCase().includes(search) && (!fxOn || (!r.loading && passFX(r))));
+    if ((fxOn || filter === 'prog') && !P) { listEl.innerHTML = '<div class="card empty">Φόρτωση στοιχείων…</div>'; return; }
+    if (filter === 'prog') list = list.slice().sort((a, b) => PSTATE[PS(a).k][2] - PSTATE[PS(b).k][2] || a.full_name.localeCompare(b.full_name));
+    const pBadge = (r, short) => { const x = trn && PS(r); if (!x || (short && x.k === 'ok')) return '';
+      return `<span class="badge ${PSTATE[x.k][0]}" title="${esc(x.t)}">${icon('clip', 'sm')}${PSTATE[x.k][1]}</span>`; };
     listEl.classList.toggle('compact-list', compact);
     if (compact) {   // Μόνο ονόματα: χωράνε πολλοί αθλητές στην οθόνη
       listEl.innerHTML = list.length ? `<div class="card" style="padding:2px 12px">${list.map((r, i) => `<a class="row nowrap crow" href="#/athlete/${r.athlete_id}" style="${i ? 'border-top:1px solid var(--line)' : ''}">
-        ${avatar(r.full_name, 'xs', r.athlete_id)}<span class="grow ellipsis">${esc(r.full_name)}</span>${icon('right', 'sm')}</a>`).join('')}</div>` : '<div class="card empty">Κανένας αθλητής</div>';
+        ${avatar(r.full_name, 'xs', r.athlete_id)}<span class="grow ellipsis">${esc(r.full_name)}</span>${pBadge(r, true)}${icon('right', 'sm')}</a>`).join('')}</div>` : '<div class="card empty">Κανένας αθλητής</div>';
       return;
     }
     listEl.innerHTML = list.map(r => {
@@ -1192,15 +1220,18 @@ routes.athletes = async view => {
       if (r.f.n_stall) tags.push(`<span class="badge b-warn">${icon('alert', 'sm')}Στασιμότητα</span>`);
       if (r.f.n_decrease) tags.push(`<span class="badge b-bad">Δυσκολεύεται</span>`);
       if (r.f.n_increase) tags.push(`<span class="badge b-ok">${icon('trend', 'sm')}Έτοιμος για αύξηση</span>`);
-      if (isDone(r)) tags.push(`<span class="badge b-info">${icon('clip', 'sm')}Τέλος προγράμματος</span>`);
+      const ps = trn && PS(r), need = needsProg(ps);
+      const pline = ps ? `<div class="prog-st ${ps.k}"><span class="badge ${PSTATE[ps.k][0]}">${icon('clip', 'sm')}${PSTATE[ps.k][1]}</span>
+          <span class="tiny muted grow ellipsis">${esc(ps.t)}</span>${need ? `<button class="btn small" data-np="${r.athlete_id}">${icon('plus', 'sm')}Πρόγραμμα</button>` : ''}</div>` : '';
       return `<a class="card tap" href="#/athlete/${r.athlete_id}" style="text-decoration:none;color:inherit">
         <div class="list-item">${avatar(r.full_name, '', r.athlete_id)}<div class="grow"><div class="row between nowrap"><b class="ellipsis">${esc(r.full_name)}</b>
           <span class="badge ${cls}">${relDays(d)}</span></div>
           ${(r.programs || []).length ? `<div class="act-progs">${r.programs.map(p => `<div class="ap"><span class="ellipsis">${esc(p.name)}${p.next && r.programs.length > 1 ? ' <span class="badge b-brand">σειρά του</span>' : ''}</span>
               <div class="meter"><i style="width:${Math.min(100, Math.round(100 * p.done / p.total))}%"></i></div><span class="tiny muted">${p.done}/${p.total}</span></div>`).join('')}</div>`
             : `<div class="small muted" style="margin-top:6px">${acLine(r.athlete_id) ? esc(acLine(r.athlete_id)) + ' (4 εβδ.)' : 'χωρίς παρουσίες τον μήνα'}</div>`}
-          ${tags.length ? `<div class="row" style="margin-top:8px;gap:6px">${tags.join('')}</div>` : ''}</div></div></a>`;
-    }).join('') || '<div class="card empty">Κανένας αθλητής</div>';
+          ${pline}${tags.length ? `<div class="row" style="margin-top:8px;gap:6px">${tags.join('')}</div>` : ''}</div></div></a>`;
+    }).join('') || `<div class="card empty">${filter === 'prog' ? 'Κανείς δεν θέλει νέο πρόγραμμα 👍' : 'Κανένας αθλητής'}</div>`;
+    $$('[data-np]', listEl).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); createProgramFor(b.dataset.np); });
   };
   function openFX() {
     const acts = [...new Set(Object.values(AC).flatMap(o => Object.keys(o)))].sort();
@@ -1210,7 +1241,7 @@ routes.athletes = async view => {
       { k: 'sub', l: 'Συνδρομή', opts: [['act', 'Ενεργή'], ['expiring', 'Λήγει σύντομα'], ['expired', 'Ληγμένη'], ['none', 'Χωρίς'], ['frozen', 'Σε πάγωμα']] },
       { k: 'plan', l: 'Πακέτο', opts: plans.map(p => [p, p]) },
       { k: 'debt', l: 'Οφειλή', opts: [['1', 'Χρωστάνε']] },
-      has('training') ? { k: 'prog', l: 'Πρόγραμμα', opts: [['none', 'Χωρίς ενεργό πρόγραμμα'], ['done', 'Τελείωσε']] } : { k: 'prog', opts: [] },
+      trn ? { k: 'prog', l: 'Πρόγραμμα', opts: [['done', 'Τελείωσε'], ['none', 'Χωρίς πρόγραμμα'], ['old', 'Ίδιο πρόγραμμα πολλές εβδομάδες'], ['soon', 'Τελειώνει σύντομα'], ['ok', 'Σε εξέλιξη']] } : { k: 'prog', opts: [] },
       { k: 'away', l: 'Λείπουν πάνω από', opts: [['7', '7 ημέρες'], ['14', '14 ημέρες'], ['30', '30 ημέρες']] }], FX, T => {
       FX = T; if (Object.values(FX).some(v => v) && filter !== 'all' && filter !== 'nolog') { filter = 'all'; $$('#flt .chip').forEach(x => x.classList.toggle('active', x.dataset.f === 'all')); }
       draw(); });
@@ -1220,15 +1251,16 @@ routes.athletes = async view => {
   $$('#vt button').forEach(b => b.onclick = () => { compact = b.dataset.v === 'list'; store.set('mem_view', b.dataset.v);
     $$('#vt button').forEach(x => x.classList.toggle('active', x === b)); draw(); });
   $('#addA').onclick = () => memberSheet(null, async () => route());
-  $('#bulk').onclick = () => rows.some(r => r.loading) ? toast('Μια στιγμή, φορτώνουν τα στοιχεία…') : bulkPrograms(rows);
   draw();
   // 2) Στατιστικά σταδιακά: κατάσταση/προγράμματα και παρουσίες, μετά οι ετικέτες προόδου (το πιο αργό)
   const since = new Date(Date.now() - 28 * 864e5).toISOString();
-  const [stat, subs, att] = await Promise.all([
+  const [stat, subs, att, H] = await Promise.all([
     q(sb.from('v_athlete_status').select('*').eq('gym_id', g)),
     q(sb.rpc('sub_status', { p_gym: g })),
-    q(sb.from('attendance').select('member_id, class_types(name)').eq('gym_id', g).gte('checked_in_at', since).not('class_type_id', 'is', null))]);
+    q(sb.from('attendance').select('member_id, class_types(name)').eq('gym_id', g).gte('checked_in_at', since).not('class_type_id', 'is', null)),
+    trn ? q(sb.rpc('coach_home', { p_gym: g })).catch(() => null) : null]);
   if (!alive()) return;
+  if (trn) P = { att: new Set(H?.prog_att || []), old: Object.fromEntries((H?.old_prog || []).map(x => [x.athlete_id, x.since])), soon: H?.settings?.program_soon ?? 2 };
   SS = Object.fromEntries(subs.map(x => [x.member_id, x]));
   att.forEach(a => { const n = a.class_types?.name; if (!n) return; (AC[a.member_id] ||= {})[n] = (AC[a.member_id][n] || 0) + 1; });
   stat.forEach(x => { const r = RM[x.athlete_id]; if (!r) return; Object.assign(r, x, { loading: false });
@@ -1242,47 +1274,6 @@ routes.athletes = async view => {
   draw();
 };
 
-// Νέα προγράμματα σε πολλούς αθλητές μαζί (π.χ. όσους τελείωσαν το πρόγραμμά τους)
-async function bulkPrograms(rows) {
-  const g = st.cur.gym_id;
-  const [templates, closed] = await Promise.all([
-    q(sb.from('programs').select('id, name').eq('gym_id', g).eq('is_template', true).eq('active', true).order('name')),
-    q(sb.from('programs').select('id, athlete_id, seq, completed_at, source_program_id').eq('gym_id', g).not('athlete_id', 'is', null))]);
-  const renewed = new Set(closed.map(p => p.source_program_id).filter(Boolean)), since = Date.now() - 60 * 864e5;
-  const toRenew = groupBy(closed.filter(p => p.completed_at && Date.parse(p.completed_at) > since && !renewed.has(p.id)), p => p.athlete_id);
-  const pick = new Set(rows.filter(r => r.to_renew > 0 || !r.active_programs).map(r => r.athlete_id));
-  let src = 'prev';
-  sheet('Νέα προγράμματα σε πολλούς', `
-    <label class="tiny">Αντιγραφή από</label>
-    <div class="seg" id="bs"><button data-s="prev" class="active">Όσα τελείωσαν</button><button data-s="tpl">Πρότυπο</button></div>
-    <p class="tiny muted" id="bh">Κάθε πρόγραμμα που ολοκλήρωσε ο αθλητής ξαναφτιάχνεται ως νέο, με κιλά από την τελευταία προπόνηση.</p>
-    <div id="bt" style="display:none" class="field"><select id="tplSel">${templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('') || '<option value="">Δεν υπάρχουν πρότυπα</option>'}</select></div>
-    <div class="row between"><label class="tiny">Αθλητές</label><span class="tiny muted">προεπιλογή: όσοι τελείωσαν ή δεν έχουν πρόγραμμα</span></div>
-    <div class="card rows" id="bl">${rows.map(r => { const n = (toRenew.get(r.athlete_id) || []).length;
-      return `<label class="mrow"><input type="checkbox" data-a="${r.athlete_id}" ${pick.has(r.athlete_id) ? 'checked' : ''}>
-      <b class="grow">${esc(r.full_name)}</b><span class="tiny muted">${n ? `τελείωσαν ${n}` : r.active_programs ? `${r.active_programs} ενεργά` : 'χωρίς πρόγραμμα'}</span></label>`; }).join('')}</div>
-    <button class="btn block" id="bgo"></button>`, (el, close) => {
-    const upd = () => { const n = $$('[data-a]:checked', el).length; $('#bgo', el).textContent = `Δημιουργία για ${n} αθλητές`; $('#bgo', el).disabled = !n; };
-    $$('#bs button', el).forEach(b => b.onclick = () => { src = b.dataset.s; $$('#bs button', el).forEach(x => x.classList.toggle('active', x === b));
-      $('#bt', el).style.display = src === 'tpl' ? '' : 'none'; $('#bh', el).style.display = src === 'prev' ? '' : 'none'; });
-    $$('[data-a]', el).forEach(c => c.onchange = upd); upd();
-    $('#bgo', el).onclick = async () => {
-      const ids = $$('[data-a]:checked', el).map(c => c.dataset.a), tpl = $('#tplSel', el).value;
-      if (src === 'tpl' && !tpl) return toast('Δεν υπάρχει πρότυπο', true);
-      $('#bgo', el).disabled = true; let ok = 0, skipped = 0, k = 0;
-      for (const a of ids) {
-        $('#bgo', el).textContent = `Δημιουργία… ${++k}/${ids.length}`;
-        try {
-          if (src === 'tpl') { await copyProgram(tpl, a); ok++; continue; }
-          const list = (toRenew.get(a) || []).sort((x, y) => x.seq - y.seq);
-          if (!list.length) { skipped++; continue; }
-          for (const p of list) { await copyProgram(p.id, a, { weights: await lastWeights(p.id) }); ok++; }
-        } catch { skipped++; }
-      }
-      close(); toast(`Δημιουργήθηκαν ${ok} προγράμματα${skipped ? ` · ${skipped} αθλητές χωρίς πρόγραμμα που τελείωσε` : ''}`); route();
-    };
-  });
-}
 // Κιλά της τελευταίας προπόνησης ανά άσκηση ενός προγράμματος (για «Αντιγραφή από προηγούμενο»)
 async function lastWeights(programId) {
   const src = await loadProgram(programId), ids = src.exercisesAll.map(pe => pe.id);
@@ -1438,7 +1429,7 @@ async function createProgramFor(athleteId) {
         $('#as', O).oninput = e => list(e.target.value.toLowerCase()); list('');
       } else {
         O.innerHTML = templates.filter(inAct).map(t => `<button class="card tap list-item" data-t="${t.id}" style="width:100%;text-align:left;margin-bottom:8px">${icon('clip')}
-          <div class="grow"><b>${esc(t.name)}</b><div class="tiny muted">${t.total_sessions} προπονήσεις</div></div>${icon('right', 'sm')}</button>`).join('') || '<p class="small muted">Δεν υπάρχουν πρότυπα. Φτιάξτε από τη Βιβλιοθήκη → Πρότυπα προγράμματα.</p>';
+          <div class="grow"><b>${esc(t.name)}</b><div class="tiny muted">${t.total_sessions} προπονήσεις</div></div>${icon('right', 'sm')}</button>`).join('') || '<p class="small muted">Δεν υπάρχουν πρότυπα. Φτιάξτε από το μενού Προγράμματα.</p>';
         $$('[data-t]', O).forEach(b => b.onclick = () => go(b.dataset.t));
       }
     };
@@ -1536,7 +1527,7 @@ function presetPatch(m, x) { return m === 'time' ? { sets: x[0], target_seconds:
 routes.program = async (view, programId) => {
   const [p, exs, acts] = await Promise.all([loadProgram(programId), gymExercises(), programActivities()]);
   const athlete = p.athlete_id ? await q(sb.from('gym_members').select('id, full_name').eq('id', p.athlete_id).single()) : null;
-  const back = athlete ? ['#/athlete/' + athlete.id, athlete.full_name] : ['#/library/programs', 'Βιβλιοθήκη'];
+  const back = athlete ? ['#/athlete/' + athlete.id, athlete.full_name] : ['#/library/programs', 'Προγράμματα'];
   const saved = () => toast('Αποθηκεύτηκε');
   const allPe = () => p.program_days.flatMap(d => d.program_exercises);
   const peBody = pe => {
@@ -3074,7 +3065,7 @@ async function sessionPlan(x) {
   });
 }
 
-// Βιβλιοθήκη → Μαθήματα: πρότυπα ομαδικών προγραμμάτων
+// Προγράμματα → Μαθήματα: πρότυπα ομαδικών προγραμμάτων
 routes.cplans = async view => {
   const [ps, cts] = await Promise.all([
     q(sb.from('class_plans').select('id, name, rounds, round_rest, class_type_id, class_types(name, color), class_plan_items(sets, mode, seconds, reps, rest_sec)')
@@ -3169,7 +3160,7 @@ routes.cplan = async (view, id) => {
       $('#ff', el).onsubmit = e => { e.preventDefault(); close(); addItems([{ title: e.target.t.value.trim(), mode: 'time', seconds: 60, rest_sec: 0 }]); }; });
     $('#addTpl').onclick = async () => {
       const tpl = await q(sb.from('class_plans').select('id, name, class_type_id, rounds, class_plan_items(id)').eq('gym_id', st.cur.gym_id).is('session_id', null).neq('id', p.id).order('name'));
-      if (!tpl.length) return toast('Δεν υπάρχουν πρότυπα. Φτιάξτε στη Βιβλιοθήκη → Μαθήματα.', true);
+      if (!tpl.length) return toast('Δεν υπάρχουν πρότυπα. Φτιάξτε στα Προγράμματα → Μαθήματα.', true);
       tpl.sort((a, b) => (b.class_type_id === p.class_type_id) - (a.class_type_id === p.class_type_id));
       sheet('Από πρότυπο', `<p class="small muted" style="margin-top:0">${p.items.length ? 'Τα βήματα του προτύπου προστίθενται στο τέλος.' : 'Αντιγράφονται τα βήματα, οι γύροι και το διάλειμμα.'}</p>
         ${tpl.map(t => `<button class="card tap list-item" data-t="${t.id}" style="width:100%;text-align:left;margin:0 0 8px;padding:10px"><b class="grow">${esc(t.name)}</b>
@@ -3187,7 +3178,7 @@ routes.cplan = async (view, id) => {
     if (at) at.onclick = () => sheet('Αποθήκευση ως πρότυπο', `<form id="tn"><div class="field"><label>Όνομα προτύπου</label>
         <input name="n" required value="${esc(p.class_types?.name || p.name)}"></div><button class="btn block">Αποθήκευση</button></form>`, (el, close) => {
       $('#tn', el).onsubmit = async e => { e.preventDefault(); close();
-        await copyClassPlan(p.id, { session_id: null, name: e.target.n.value.trim() }); toast('Αποθηκεύτηκε στη Βιβλιοθήκη → Μαθήματα'); }; });
+        await copyClassPlan(p.id, { session_id: null, name: e.target.n.value.trim() }); toast('Αποθηκεύτηκε στα Προγράμματα → Μαθήματα'); }; });
     $('#delP').onclick = () => confirmSheet('Διαγραφή', `«${p.name}»: διαγράφεται με όλα τα βήματα.`, 'Διαγραφή', async () => {
       await q(sb.from('class_plans').delete().eq('id', p.id)); toast('Διαγράφηκε'); location.hash = back[0]; }, true);
   };
