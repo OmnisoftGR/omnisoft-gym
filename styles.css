@@ -801,3 +801,4 @@ button.hist-row { cursor: pointer; }
 .prog-st { display: flex; align-items: center; gap: 8px; margin-top: 8px; min-width: 0; }
 .prog-st .btn { padding: 4px 10px; flex: none; }
 .crow .badge { margin-right: 4px; flex: none; }
+.form-grid.cols-2x { grid-template-columns: 1fr 1fr; }

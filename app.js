@@ -1476,7 +1476,7 @@ routes.programs = async view => {
       `<div class="empty">${act ? 'Κανένα πρότυπο ακόμα. Φτιάξτε ένα για να το αντιγράφετε γρήγορα σε αθλητές.' : 'Κανένα ανενεργό πρότυπο'}</div>`;
   };
   draw();
-  $('#newTpl').onclick = () => sheet('Νέο πρότυπο', `<form id="tf"><div class="field"><label>Όνομα</label><input name="n" required placeholder="π.χ. Αρχάριοι · Δύναμη"></div>
+  $('#newTpl').onclick = () => sheet('Νέο πρότυπο', `<form id="tf"><div class="field"><label>Περιγραφή</label><input name="n" required placeholder="π.χ. Αρχάριοι · Δύναμη"></div>
     ${acts.length ? `<div class="field"><label>Δραστηριότητα</label><select name="ct">${acts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>` : ''}
     <div class="field"><label>Προπονήσεις</label><input name="t" type="number" min="1" max="200" value="4"></div>
     <button class="btn block">Δημιουργία</button></form>`, (el, close) => {
@@ -1547,18 +1547,16 @@ routes.program = async (view, programId) => {
   };
   view.innerHTML = `
     <p class="small"><a href="${back[0]}" class="row nowrap" style="gap:2px;text-decoration:none">${icon('left', 'sm')}${esc(back[1])}</a></p>
-    <h1 style="margin-bottom:8px">${esc(progTitle(p))} ${progBadge(p)} ${help('program')}</h1>
-    <div class="card"><div class="row between"><span class="small muted">${athlete ? esc(athlete.full_name) : 'Αντιγράφεται σε αθλητές από τη σελίδα τους'}</span>
-      <div class="row nowrap" style="gap:6px"><button class="btn secondary small" id="printP">${icon('print', 'sm')}Εκτύπωση</button>
-      ${!p.is_template ? `<button class="btn ghost small" id="saveTpl">Ως πρότυπο</button>` : ''}</div></div>
-      <div class="form-grid" style="margin-top:10px">
-        ${p.is_template ? `<div class="field"><label>Όνομα</label><input data-pf="name" value="${esc(p.name)}"></div>` : ''}
+    <div class="head-row"><h1 style="margin:0">${esc(progTitle(p))} ${progBadge(p)} ${help('program')}</h1>
+      <button class="icon-btn" id="printP" title="Εκτύπωση" aria-label="Εκτύπωση">${icon('print')}</button></div>
+    <div class="card">
+      ${p.is_template ? `<div class="field"><label>Περιγραφή</label><input data-pf="name" value="${esc(p.name)}"></div>` : ''}
+      <div class="form-grid cols-2x">
         ${acts.length ? `<div class="field"><label>Δραστηριότητα</label><select data-pf="class_type_id">${p.class_type_id ? '' : '<option value="">—</option>'}${acts.map(a =>
           `<option value="${a.id}" ${a.id === p.class_type_id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>` : ''}
-        <div class="field"><label>Στόχος</label><input data-pf="goal" value="${esc(p.goal || '')}"></div>
         <div class="field"><label>Προπονήσεις</label><input data-pf="total_sessions" type="number" min="1" max="200" inputmode="numeric" value="${p.total_sessions}"></div>
       </div>
-      <p class="tiny muted" style="margin:6px 0 0">Το πρόγραμμα γίνεται όσες φορές ορίσετε. Αν ο αθλητής χάσει μέρες, συνεχίζει από εκεί που έμεινε. Μετά φτιάχνετε το επόμενο πρόγραμμα.</p></div>
+      <div class="field" style="margin-bottom:0"><label>Στόχος</label><input data-pf="goal" value="${esc(p.goal || '')}"></div></div>
     ${[p.day].map(d => `
       <div class="card" data-day="${d.id}">
         <div class="row between nowrap"><b>Ασκήσεις <span class="muted small">${d.program_exercises.length}</span></b></div>
@@ -1572,6 +1570,7 @@ routes.program = async (view, programId) => {
         <button class="btn ghost block" data-add="${d.id}" style="margin-top:10px">${icon('plus', 'sm')}Προσθήκη ασκήσεων</button>
       </div>`).join('')}
     <div class="row" style="gap:8px;margin-top:4px">
+      ${!p.is_template ? `<button class="btn secondary small grow" id="saveTpl">Ως πρότυπο</button>` : ''}
       ${p.is_template ? `<button class="btn secondary small grow" id="tplAct">${p.active ? 'Απενεργοποίηση προτύπου' : 'Ενεργοποίηση προτύπου'}</button>`
         : `<button class="btn secondary small grow" id="progAct">${p.active ? 'Κλείσιμο προγράμματος' : 'Ξανά σε εναλλαγή'}</button>`}
       <button class="btn ghost small grow" id="delProg" style="color:var(--bad)">${icon('x', 'sm')}Διαγραφή ${p.is_template ? 'προτύπου' : 'προγράμματος'}</button></div>`;
