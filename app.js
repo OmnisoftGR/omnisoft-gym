@@ -706,7 +706,7 @@ const HELP = {
     <li><b>Δυνατότητες:</b> κλείστε ό,τι δεν χρησιμοποιείτε (π.χ. Βιτρίνα) και κρύβεται από τα μενού. Με 🔒 είναι όσες ανήκουν σε μεγαλύτερο πακέτο.</li>
     <li><b>Οι φίλοι μου:</b> γράψτε το email μιας άλλης σχολής και στείλτε της την πρόσκληση. Όταν ενεργοποιηθεί και πληρώσει τον πρώτο μήνα, κερδίζετε 1 μήνα πάγιο δωρεάν (η χρέωση ανά αθλητή μένει). Ισχύει για νέες σχολές: αν ο φίλος γράφτηκε ήδη, μέχρι 30 ημέρες από την εγγραφή του.</li>
     <li><b>Συνδρομές:</b> αν ένας αθλητής με ληγμένη συνδρομή απλώς σημειώνεται ή δεν μπορεί να καταγράψει προπόνηση, και πόσες μέρες πριν τη λήξη εμφανίζεται «Λήγει σύντομα».</li>
-    <li><b>Κρατήσεις:</b> μέχρι πόσες ώρες πριν ακυρώνει ο αθλητής, πόσες μέρες μπροστά κλείνει θέση, και αν χρειάζεται ενεργή συνδρομή. Ακύρωση μετά το όριο χρεώνεται επίσκεψη, εκτός από τις δωρεάν του μήνα· ο προπονητής επιλέγει πάντα αν θα χρεώσει. Ο αθλητής ειδοποιείται στο κινητό 1 ώρα πριν από κάθε κράτηση.</li>
+    <li><b>Κρατήσεις:</b> μέχρι πόσες ώρες πριν ακυρώνει ο αθλητής, πόσες μέρες μπροστά κλείνει θέση, αν χρειάζεται ενεργή συνδρομή και αν βλέπει πόσες θέσεις μένουν (αλλιώς βλέπει μόνο «υπάρχουν θέσεις» / «πλήρες»). Ακύρωση μετά το όριο χρεώνεται επίσκεψη, εκτός από τις δωρεάν του μήνα· ο προπονητής επιλέγει πάντα αν θα χρεώσει. Ο αθλητής ειδοποιείται στο κινητό 1 ώρα πριν από κάθε κράτηση.</li>
     <li><b>Αρχική σελίδα:</b> πότε ένας αθλητής «χάνεται», μετά από πόσες εβδομάδες θέλει νέο πρόγραμμα και πότε «τελειώνει σύντομα». Τα ίδια όρια δείχνουν οι ενδείξεις προγράμματος στα Μέλη.</li>
     <li>Οι προτάσεις κιλών ρυθμίζονται ανά άσκηση μέσα στο πρόγραμμα (Αυτόματα / Σταθερά).</li>
     <li><b>Στοιχεία σχολής:</b> διεύθυνση, τηλέφωνο, email και ιστοσελίδα εμφανίζονται στις εκτυπώσεις, π.χ. στα πακέτα συνδρομών.</li>
@@ -1941,7 +1941,8 @@ ${save}`)}
         <div class="field"><label>Δωρεάν εκπρόθεσμες ακυρώσεις τον μήνα</label><input name="free_late_cancels" type="number" min="0" max="31" value="${g.free_late_cancels ?? 0}"></div>
         <div class="field"><label>Κρατήσεις έως (ημέρες μπροστά)</label><input name="book_ahead_days" type="number" min="1" max="60" value="${g.book_ahead_days ?? 14}"></div></div>
       <p class="tiny muted" style="margin:0 0 10px">Μετά το όριο χρεώνεται επίσκεψη (εκτός από τις δωρεάν).</p>
-      <label class="check" style="margin:4px 0 14px"><input type="checkbox" name="booking_requires_sub" ${g.booking_requires_sub !== false ? 'checked' : ''}>Κράτηση μόνο με ενεργή συνδρομή</label>${save}`)}
+      <label class="check" style="margin:4px 0 8px"><input type="checkbox" name="booking_requires_sub" ${g.booking_requires_sub !== false ? 'checked' : ''}>Κράτηση μόνο με ενεργή συνδρομή</label>
+      <label class="check" style="margin:0 0 14px"><input type="checkbox" name="show_free_spots" ${g.show_free_spots !== false ? 'checked' : ''}>Οι αθλητές βλέπουν πόσες θέσεις μένουν</label>${save}`)}
     ${sec('home', 'Αρχική σελίδα', 'Πότε «χάνεται» ένας αθλητής, πότε θέλει νέο πρόγραμμα', `<div class="form-grid">
         <div class="field"><label>«Χάνεται» όταν λείπει πάνω από (ημέρες)</label><input name="away_days" type="number" min="3" max="90" value="${g.away_days ?? 10}"></div>
         <div class="field"><label>Νέο πρόγραμμα μετά από (εβδομάδες)</label><input name="program_weeks" type="number" min="1" max="26" value="${g.program_weeks ?? 4}"></div>
@@ -2008,7 +2009,7 @@ ${save}`)}
     ['name', 'city', 'phone', 'logo_url', 'address', 'email', 'website'].forEach(k => upd[k] = f[k].value.trim() || null);
     upd.expired_policy = f.expired_policy.value; upd.expiring_days = num(f.expiring_days.value) || 7;
     upd.away_days = Math.min(90, Math.max(3, num(f.away_days.value) || 10)); upd.program_weeks = Math.min(26, Math.max(1, num(f.program_weeks.value) || 4)); upd.program_soon = Math.min(10, Math.max(1, num(f.program_soon.value) || 2));
-    upd.cancel_hours = num(f.cancel_hours.value) ?? 2; upd.free_late_cancels = num(f.free_late_cancels.value) ?? 0; upd.book_ahead_days = num(f.book_ahead_days.value) || 14; upd.booking_requires_sub = f.booking_requires_sub.checked;
+    upd.cancel_hours = num(f.cancel_hours.value) ?? 2; upd.free_late_cancels = num(f.free_late_cancels.value) ?? 0; upd.book_ahead_days = num(f.book_ahead_days.value) || 14; upd.booking_requires_sub = f.booking_requires_sub.checked; upd.show_free_spots = f.show_free_spots.checked;
     await q(sb.from('gyms').update(upd).eq('id', g.id)); toast('Αποθηκεύτηκε'); const y = window.scrollY; await loadMe(); shell(); await route(); window.scrollTo(0, y); };
 };
 const SET_OPEN = new Set();
@@ -3480,7 +3481,7 @@ function storySheet(d) {
 
 // Κρατήσεις αθλητή
 routes.book = async view => {
-  const g = st.cur.gym_id, gy = await q(sb.from('gyms').select('book_ahead_days, cancel_hours').eq('id', g).single());
+  const g = st.cur.gym_id, gy = await q(sb.from('gyms').select('book_ahead_days, cancel_hours, show_free_spots').eq('id', g).single());
   const ahead = Math.min(28, gy?.book_ahead_days || 14);
   let sel = todayISO(), ss = [], fAct = '';
   view.innerHTML = `<h1>Κλείσε ραντεβού ${help('book')}</h1><div id="mine"></div><div id="strip"></div><div id="acts"></div><div id="list"></div>
@@ -3508,14 +3509,14 @@ routes.book = async view => {
       `<button class="chip ${fAct === k ? 'active' : ''}" data-act="${k}"><span class="ses-dot" style="background:${esc(a.color)}"></span>${esc(a.name)}</button>`).join('')}</div>` : '';
     const xs = dayXs.filter(x => !fAct || x.class_type_id === fAct);
     const free = x => x.capacity - x.booked;
-    const sub = x => x.kind === 'personal' ? (mine(x) ? 'δικό σου' : 'ελεύθερο') : (free(x) <= 0 ? 'πλήρες' : free(x) + (free(x) === 1 ? ' ελεύθερη θέση' : ' ελεύθερες θέσεις'));
+    const sub = x => x.kind === 'personal' ? (mine(x) ? 'δικό σου' : 'ελεύθερο') : (free(x) <= 0 ? 'πλήρες' : gy?.show_free_spots === false ? 'υπάρχουν θέσεις' : free(x) + (free(x) === 1 ? ' ελεύθερη θέση' : ' ελεύθερες θέσεις'));
     const btn = x => mine(x) ? `<button class="btn secondary small" data-cancel="${x.my_booking}">${icon('check', 'sm')}Κλεισμένο</button>`
       : free(x) <= 0 ? `<button class="btn ghost small" disabled>Πλήρες</button>`
       : `<button class="btn small" data-book="${x.session_id}">Κράτηση</button>`;
     $('#list').innerHTML = xs.length ? `<div class="card bk-list">${xs.map((x, i) => `
         <div class="row nowrap bk-row" style="${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-time">${hhmm(x.starts_at)}</span>
           <span class="ses-dot" style="background:${esc(x.color)}"></span><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(x.name)}</b>
-          <div class="tiny muted ellipsis">${x.coach_name ? esc(x.coach_name) + ' · ' : ''}${sub(x)}</div></div>${btn(x)}</div>`).join('')}</div>`
+          <div class="small muted ellipsis">${x.coach_name ? esc(x.coach_name) + ' · ' : ''}${sub(x)}</div></div>${btn(x)}</div>`).join('')}</div>`
       : `<div class="card empty">${icon('cal')}<p>Δεν υπάρχουν ελεύθερες ώρες αυτή την ημέρα.</p></div>`;
     $$('#strip [data-day]').forEach(b => b.onclick = () => { sel = b.dataset.day; draw(); });
     $$('#acts [data-act]').forEach(b => b.onclick = () => { fAct = b.dataset.act; draw(); });

@@ -810,4 +810,7 @@ button.hist-row { cursor: pointer; }
 .daystrip.wide button b { font-size: 22px; line-height: 1.15; }
 .bk-list { padding: 2px 12px; }
 .bk-row { padding: 7px 0; gap: 8px; }
-.bk-row .btn.small { min-height: 32px; padding: 4px 12px; }
+.bk-row .ses-time { font-size: 17px; }
+.bk-row b { font-size: 16px; }
+.bk-row .small { font-size: 13.5px; }
+.bk-row .btn.small { min-height: 34px; padding: 4px 12px; font-size: 14.5px; }
