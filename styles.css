@@ -804,11 +804,10 @@ button.hist-row { cursor: pointer; }
 .crow .badge { margin-right: 4px; flex: none; }
 .form-grid.cols-2x { grid-template-columns: 1fr 1fr; }
 /* Ραντεβού αθλητή: πλατιές ημέρες, πιο μαζεμένες ώρες */
-.daystrip.wide { gap: 6px; }
-.daystrip.wide button { flex: 0 0 54px; padding: 5px 2px 4px; border-radius: 12px; }
-.daystrip.wide button span { font-size: 13.5px; font-weight: 800; color: var(--ink); }
-.daystrip.wide button b { font-size: 24px; font-weight: 800; line-height: 1.1; }
-.daystrip.wide button i { font-size: 11px; min-height: 12px; }
+.daystrip.wide { gap: 8px; }
+.daystrip.wide button { flex: 0 0 62px; padding: 10px 4px 8px; border-radius: 14px; }
+.daystrip.wide button span { font-size: 12.5px; font-weight: 700; }
+.daystrip.wide button b { font-size: 22px; line-height: 1.15; }
 .bk-list { padding: 2px 12px; }
 .bk-row { padding: 7px 0; gap: 8px; }
 .bk-row .ses-time { font-size: 17px; }
@@ -816,4 +815,20 @@ button.hist-row { cursor: pointer; }
 .bk-row .small { font-size: 13.5px; }
 .bk-row .btn.small { min-height: 34px; padding: 4px 12px; font-size: 14.5px; }
 .toast.top { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 16px); z-index: 120; }
-.daystrip.wide button.active span { color: var(--on-ink); }
+/* Ραντεβού αθλητή: τα δικά μου σε μία γραμμή που κυλάει */
+.mine-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.mine-chip { flex: none; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); border-radius: 12px;
+  padding: 8px 12px; text-align: left; color: inherit; cursor: pointer; }
+.mine-chip span:last-child { display: flex; flex-direction: column; line-height: 1.25; }
+.mine-chip b { font-size: 14.5px; }
+.mine-chip small { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+/* Ώρες ανά δραστηριότητα σε πλέγμα */
+.slot-card { padding: 12px; }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; }
+.slot { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 7px 4px; display: flex; flex-direction: column; align-items: center;
+  gap: 1px; color: inherit; cursor: pointer; }
+.slot b { font-size: 16.5px; font-variant-numeric: tabular-nums; }
+.slot small { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.slot.mine { background: var(--ink); border-color: var(--ink); }
+.slot.mine b, .slot.mine small { color: var(--on-ink); }
+.slot.full { opacity: .45; }

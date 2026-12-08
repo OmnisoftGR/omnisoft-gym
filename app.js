@@ -659,9 +659,8 @@ const HELP = {
     <li>Στο Ταμείο → Πακέτα ορίζετε ποιες δραστηριότητες καλύπτει κάθε πακέτο.</li></ol>
     <p>Με ✕ αφαιρείτε μια ώρα από τις επόμενες εβδομάδες. Οι κανόνες κράτησης (ακύρωση, συνδρομή) είναι στις Ρυθμίσεις.</p>`],
   book: ['Κρατήσεις', `<ul><li>Διαλέξτε ημέρα από τη λωρίδα πάνω. Ο αριθμός κάτω από κάθε μέρα δείχνει πόσα τμήματα έχει.</li>
-    <li>Πατήστε <b>«Κράτηση»</b> στο τμήμα που θέλετε. Στα personal διαλέγετε μια ελεύθερη ώρα.</li>
-    <li>Αν δεν μπορείτε να έρθετε, πατήστε <b>«Ακύρωση»</b> για να πάρει τη θέση άλλος. Το όριο ακύρωσης φαίνεται κάτω στη σελίδα.</li>
-    <li>Τα ραντεβού σας εμφανίζονται πάνω πάνω, στο «Τα ραντεβού μου».</li></ul>`],
+    <li>Οι ώρες κάθε δραστηριότητας φαίνονται σε κουτάκια. Πατήστε μια ώρα και μετά <b>«Κράτηση»</b>. Με τα κουμπιά (Gym, Kick box…) βλέπετε μόνο μία δραστηριότητα.</li>
+    <li>Τα ραντεβού σας φαίνονται πάνω, στο «Τα ραντεβού μου», και με σκούρο χρώμα στις ώρες. Πατώντας ένα βλέπετε τις λεπτομέρειες, το προσθέτετε στο ημερολόγιο ή το ακυρώνετε, ώστε να πάρει τη θέση άλλος. Το όριο ακύρωσης φαίνεται κάτω στη σελίδα.</li></ul>`],
   plans: ['Πακέτα', `<p>Τα πακέτα που πουλάτε (τιμοκατάλογος): συνδρομές ανά μήνα ή πακέτα επισκέψεων, με τις δραστηριότητες που καλύπτουν. Τυπώνονται για να τα δίνετε σε αθλητές, και οι αθλητές τα βλέπουν στη «Συνδρομή» τους.</p>`],
   shopAdmin: ['Βιτρίνα', `<p>Προϊόντα που πουλάτε στη σχολή (ρούχα, γάντια, συμπληρώματα…). Οι αθλητές τα βλέπουν στο μενού «Βιτρίνα», χωρίς αγορά μέσα από την εφαρμογή.</p>`],
   subs: ['Συνδρομές · πώς δουλεύουν', `
@@ -3489,55 +3488,56 @@ routes.book = async view => {
   const load = async () => { ss = await q(sb.rpc('sessions_for', { p_gym: g, p_from: todayISO(), p_to: addDays(todayISO(), ahead) })); draw(); };
   const act = async (fn, args, msg) => { try { const r = await q(sb.rpc(fn, args)); toast(msg(r)); await load(); } catch {} };
   const mine = x => ['booked', 'attended'].includes(x.my_status);
-  let allMine = false;
+  const free = x => x.capacity - x.booked;
+  const seats = x => x.kind === 'personal' ? 'ελεύθερο' : free(x) <= 0 ? 'πλήρες'
+    : gy?.show_free_spots === false ? 'υπάρχουν θέσεις' : free(x) + (free(x) === 1 ? ' θέση' : ' θέσεις');
+  const when = x => `${WD[isoDow(athDay(x.starts_at))]} ${fmtDate(athDay(x.starts_at)).slice(0, 5)} · ${hhmm(x.starts_at)}`;
+  // Ακύρωση: με ενημέρωση αν χρεώνεται
+  const cancelFlow = async bookingId => {
+    let ci; try { ci = await q(sb.rpc('cancel_info', { p_booking: bookingId })); } catch { return; }
+    const x = ss.find(y => y.my_booking === bookingId);
+    const txt = !ci.late ? 'Δωρεάν ακύρωση.'
+      : ci.charge ? `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν, οπότε θα χρεωθεί μία επίσκεψη.`
+      : `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν. Δεν θα χρεωθείς: σου μένουν ${ci.free_left} ${ci.free_left === 1 ? 'δωρεάν ακύρωση' : 'δωρεάν ακυρώσεις'} αυτόν τον μήνα.`;
+    confirmSheet('Ακύρωση κράτησης', `${x ? x.name + ' · ' + when(x) + '. ' : ''}${txt}`, ci.charge ? 'Ακύρωση με χρέωση' : 'Ακύρωση κράτησης',
+      () => act('cancel_booking', { p_booking: bookingId }, r => r.charged ? 'Ακυρώθηκε · χρεώθηκε επίσκεψη' : 'Η κράτηση ακυρώθηκε'), true);
+  };
+  // Φύλλο ώρας: λεπτομέρειες + Κράτηση, ή (αν είναι δική σου) ημερολόγιο και ακύρωση πιο διακριτικά
+  const slotSheet = x => sheet(`${x.name} · ${hhmm(x.starts_at)}`, `<p class="small muted" style="margin-top:0">${fmtDateDay(athDay(x.starts_at))} · ${hhmm(x.starts_at)}–${hhmm(x.ends_at)}${x.coach_name ? ' · ' + esc(x.coach_name) : ''}${mine(x) ? '' : ' · ' + seats(x)}</p>
+    ${mine(x) ? `<p style="margin:0 0 12px"><span class="badge b-ok">${icon('check', 'sm')}Έχεις κλείσει θέση</span></p>
+        <button class="btn block" data-calx>${icon('cal', 'sm')}Προσθήκη στο ημερολόγιο</button>
+        <p class="center" style="margin:14px 0 0"><button class="linkbtn small muted" data-cx>Ακύρωση κράτησης</button></p>`
+      : free(x) <= 0 ? '<button class="btn ghost block" disabled>Πλήρες</button>'
+      : `<button class="btn block" data-bk>${icon('check', 'sm')}Κράτηση</button>`}`, (el, close) => {
+    const cb = $('[data-calx]', el); if (cb) cb.onclick = () => { close(); calSheet(x); };
+    const cx = $('[data-cx]', el); if (cx) cx.onclick = () => { close(); cancelFlow(x.my_booking); };
+    const bk = $('[data-bk]', el); if (bk) bk.onclick = async () => { bk.disabled = true;
+      try { await q(sb.rpc('book_session', { p_session: x.session_id })); close(); calSheet(x, true); await load(); } catch { bk.disabled = false; } };
+  });
   const draw = () => {
-    const now = Date.now(), up = ss.filter(x => ['booked', 'attended'].includes(x.my_status) && !x.cancelled && new Date(x.ends_at).getTime() > now);
-    const upV = allMine ? up : up.slice(0, 2);
-    $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="card" style="padding:4px 14px">${upV.map((x, i) => `
-      <div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-dot" style="background:${esc(x.color)}"></span>
-        <div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="small muted nowrap">${WD[isoDow(athDay(x.starts_at))]} ${fmtDate(athDay(x.starts_at)).slice(0, 5)} · ${hhmm(x.starts_at)}</div></div>
-        <button class="icon-btn" data-cal=""${x.session_id}" title="Στο ημερολόγιο" aria-label="Στο ημερολόγιο">${icon('cal', 'sm')}</button>
-        <button class="btn secondary small" data-cancel="${x.my_booking}">Ακύρωση</button></div>`).join('')}
-      ${up.length > 2 ? `<button class="btn ghost small block" id="mineMore" style="margin:0 0 6px">${allMine ? 'Λιγότερα' : `+${up.length - 2} ακόμα`}</button>` : ''}</div>` : '';
-    if ($('#mineMore')) $('#mineMore').onclick = () => { allMine = !allMine; draw(); };
+    const now = Date.now(), up = ss.filter(x => mine(x) && !x.cancelled && new Date(x.ends_at).getTime() > now);
+    // Τα ραντεβού μου: μία γραμμή που κυλάει, χωρίς κουμπιά ακύρωσης (πατάς για λεπτομέρειες)
+    $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="mine-strip">${up.map(x => `<button class="mine-chip" data-sid="${x.session_id}">
+        <span class="ses-dot" style="background:${esc(x.color)}"></span><span><b>${esc(x.name)}</b><small>${when(x)}</small></span></button>`).join('')}</div>` : '';
     const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(todayISO(), i)), counts = {};
     const visible = x => !x.cancelled && new Date(x.starts_at).getTime() > now && (x.kind !== 'personal' || mine(x) || x.booked < x.capacity);
     ss.forEach(x => { if (visible(x)) { const d = athDay(x.starts_at); counts[d] = (counts[d] || 0) + 1; } });
     $('#strip').innerHTML = `<h2>Ελεύθερες ώρες</h2>` + dayStrip(days, sel, counts, 'wide');
-    // Όλες οι δραστηριότητες σε μία λίστα. Personal = ώρα με μία θέση (οι πιασμένες δεν φαίνονται)
     const dayXs = ss.filter(x => athDay(x.starts_at) === sel && visible(x)).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-    // Φίλτρο δραστηριότητας (Gym, Personal, Kick box…) για την ημέρα
     const acts = [...new Map(dayXs.map(x => [x.class_type_id, { name: x.name, color: x.color }])).entries()];
     if (fAct && !acts.some(([k]) => k === fAct)) fAct = '';
     $('#acts').innerHTML = acts.length > 1 ? `<div class="chips act-chips"><button class="chip ${fAct ? '' : 'active'}" data-act="">Όλα</button>${acts.map(([k, a]) =>
       `<button class="chip ${fAct === k ? 'active' : ''}" data-act="${k}"><span class="ses-dot" style="background:${esc(a.color)}"></span>${esc(a.name)}</button>`).join('')}</div>` : '';
-    const xs = dayXs.filter(x => !fAct || x.class_type_id === fAct);
-    const free = x => x.capacity - x.booked;
-    const sub = x => x.kind === 'personal' ? (mine(x) ? 'δικό σου' : 'ελεύθερο') : (free(x) <= 0 ? 'πλήρες' : gy?.show_free_spots === false ? 'υπάρχουν θέσεις' : free(x) + (free(x) === 1 ? ' θέση' : ' θέσεις'));
-    const btn = x => mine(x) ? `<button class="btn secondary small" data-cancel="${x.my_booking}">${icon('check', 'sm')}Κλεισμένο</button>`
-      : free(x) <= 0 ? `<button class="btn ghost small" disabled>Πλήρες</button>`
-      : `<button class="btn small" data-book="${x.session_id}">Κράτηση</button>`;
-    $('#list').innerHTML = xs.length ? `<div class="card bk-list">${xs.map((x, i) => `
-        <div class="row nowrap bk-row" style="${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-time">${hhmm(x.starts_at)}</span>
-          <span class="ses-dot" style="background:${esc(x.color)}"></span><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(x.name)}</b>
-          <div class="small muted">${x.coach_name ? esc(x.coach_name) + ' · ' : ''}${sub(x)}</div></div>${btn(x)}</div>`).join('')}</div>`
+    // Ανά δραστηριότητα: οι ώρες σε πλέγμα (4–5 ανά σειρά), ώστε μια γεμάτη μέρα να χωράει σε λίγες σειρές
+    const groups = acts.filter(([k]) => !fAct || k === fAct).map(([k, a]) => [a, dayXs.filter(x => x.class_type_id === k)]);
+    $('#list').innerHTML = groups.length ? groups.map(([a, xs]) => `<div class="card slot-card">
+        <div class="row nowrap" style="gap:8px;margin-bottom:8px"><span class="ses-dot" style="background:${esc(a.color)}"></span><b class="grow">${esc(a.name)}</b><span class="tiny muted">${xs.length} ${xs.length === 1 ? 'ώρα' : 'ώρες'}</span></div>
+        <div class="slot-grid">${xs.map(x => `<button class="slot ${mine(x) ? 'mine' : free(x) <= 0 ? 'full' : ''}" data-sid="${x.session_id}">
+          <b>${hhmm(x.starts_at)}</b><small>${mine(x) ? '✓ δική σου' : seats(x)}</small></button>`).join('')}</div></div>`).join('')
       : `<div class="card empty">${icon('cal')}<p>Δεν υπάρχουν ελεύθερες ώρες αυτή την ημέρα.</p></div>`;
     $$('#strip [data-day]').forEach(b => b.onclick = () => { sel = b.dataset.day; draw(); });
     $$('#acts [data-act]').forEach(b => b.onclick = () => { fAct = b.dataset.act; draw(); });
-    $$('[data-book]', view).forEach(b => b.onclick = async () => { const x = ss.find(y => y.session_id === b.dataset.book);
-      try { await q(sb.rpc('book_session', { p_session: x.session_id })); calSheet(x, true); await load(); } catch {} });
-    $$('[data-cal]', view).forEach(b => b.onclick = () => calSheet(ss.find(y => y.session_id === b.dataset.cal)));
-    $$('[data-cancel]', view).forEach(b => b.onclick = async () => { let ci; try { ci = await q(sb.rpc('cancel_info', { p_booking: b.dataset.cancel })); } catch { return; }
-      const x = ss.find(y => y.my_booking === b.dataset.cancel);
-      const txt = !ci.late ? 'Δωρεάν ακύρωση.'
-        : ci.charge ? `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν, οπότε θα χρεωθεί μία επίσκεψη.`
-        : `Η ακύρωση γίνεται λιγότερο από ${ci.hours} ώρες πριν. Δεν θα χρεωθείς: σου μένουν ${ci.free_left} ${ci.free_left === 1 ? 'δωρεάν ακύρωση' : 'δωρεάν ακυρώσεις'} αυτόν τον μήνα.`;
-      sheet(x ? `${x.name} · ${hhmm(x.starts_at)}` : 'Κράτηση', `${x ? `<p class="small muted" style="margin-top:0">${fmtDateDay(athDay(x.starts_at))} · ${hhmm(x.starts_at)}–${hhmm(x.ends_at)}${x.coach_name ? ' · ' + esc(x.coach_name) : ''}</p>` : ''}
-        ${x ? `<button class="btn secondary block" data-calx>${icon('cal', 'sm')}Προσθήκη στο ημερολόγιο</button>` : ''}
-        <button class="btn danger block" data-cx style="margin-top:8px">${ci.charge ? 'Ακύρωση με χρέωση' : 'Ακύρωση κράτησης'}</button>
-        <p class="tiny muted center" style="margin-bottom:0">${esc(txt)}</p>`, (el, close) => {
-        const cb = $('[data-calx]', el); if (cb) cb.onclick = () => { close(); calSheet(x); };
-        $('[data-cx]', el).onclick = () => { close(); act('cancel_booking', { p_booking: b.dataset.cancel }, r => r.charged ? 'Ακυρώθηκε · χρεώθηκε επίσκεψη' : 'Η κράτηση ακυρώθηκε'); }; }); });
+    $$('[data-sid]', view).forEach(b => b.onclick = () => slotSheet(ss.find(y => y.session_id === b.dataset.sid)));
   };
   await load();
 };
