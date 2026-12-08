@@ -587,8 +587,8 @@ const HELP = {
     <li><span class="badge b-warn">Χωρίς πρόγραμμα</span> έρχεται σε δραστηριότητα με πρόγραμμα, αλλά δεν έχει.</li>
     <li><span class="badge b-warn">Ίδιο πρόγραμμα</span> κάνει το ίδιο πρόγραμμα πάνω από όσες εβδομάδες ορίσατε στις Ρυθμίσεις → Αρχική σελίδα.</li>
     <li><span class="badge b-warn">Τελειώνει</span> του μένουν λίγες προπονήσεις (το όριο στις Ρυθμίσεις → Αρχική σελίδα).</li>
-    <li><span class="badge b-ok">Σε εξέλιξη</span> όλα καλά.</li></ul>
-    <p>Το φίλτρο <b>«Θέλουν πρόγραμμα»</b> δείχνει όλους εκτός από «Σε εξέλιξη», με πρώτους όσους τελείωσαν. Το κουμπί <b>«+ Πρόγραμμα»</b> στην κάρτα φτιάχνει νέο κατευθείαν.</p>
+    <li><b>Χωρίς ένδειξη:</b> το πρόγραμμα είναι σε εξέλιξη (φαίνεται η μπάρα).</li></ul>
+    <p>Το φίλτρο <b>«Θέλουν πρόγραμμα»</b> δείχνει όλους εκτός από «Σε εξέλιξη», με πρώτους όσους τελείωσαν. Το κουμπί <b>+</b> δίπλα στην ένδειξη φτιάχνει νέο πρόγραμμα κατευθείαν.</p>
     <h4>Τι κάνω από εδώ</h4><ul>
     <li>Πατήστε έναν αθλητή για να δείτε τι θα κάνει την επόμενη φορά (κιλά ανά άσκηση), την πρόοδο και το ιστορικό του.</li>
     <li>Από τη σελίδα του αθλητή γράφετε προπόνηση για λογαριασμό του, π.χ. όταν δεν έχει κινητό, ανοίγετε το πρόγραμμά του ή φτιάχνετε νέο
@@ -1142,12 +1142,12 @@ const PSTATE = { done: ['b-bad', 'Τελείωσε', 1], none: ['b-warn', 'Χω�
 function progState(r, P) {
   if (!r || r.loading || !P) return null;
   const left = (r.programs || []).filter(p => p.total != null).reduce((a, p) => a + Math.max(0, p.total - (p.done || 0)), 0);
-  if (r.to_renew > 0) return { k: 'done', t: 'Τελείωσε το πρόγραμμα' };
-  if (!r.active_programs) return P.att.has(r.athlete_id) ? { k: 'none', t: 'Δεν έχει πρόγραμμα' } : null;
+  if (r.to_renew > 0) return { k: 'done', t: 'Τελείωσε το πρόγραμμα', s: 'Τελείωσε' };
+  if (!r.active_programs) return P.att.has(r.athlete_id) ? { k: 'none', t: 'Δεν έχει πρόγραμμα', s: 'Χωρίς πρόγραμμα' } : null;
   if (P.old[r.athlete_id]) { const w = Math.floor((Date.now() - new Date(P.old[r.athlete_id] + 'T12:00:00')) / (7 * 864e5));
-    return { k: 'old', t: `Ίδιο πρόγραμμα ${w} εβδομάδες` }; }
-  if (left > 0 && left <= P.soon) return { k: 'soon', t: `Μένουν ${left} ${left === 1 ? 'προπόνηση' : 'προπονήσεις'}` };
-  return { k: 'ok', t: `Μένουν ${left} προπονήσεις` };
+    return { k: 'old', t: `Ίδιο πρόγραμμα ${w} εβδομάδες`, s: `Ίδιο ${w} εβδ.` }; }
+  if (left > 0 && left <= P.soon) return { k: 'soon', t: `Μένουν ${left} ${left === 1 ? 'προπόνηση' : 'προπονήσεις'}`, s: `Μένουν ${left}` };
+  return { k: 'ok', t: `Μένουν ${left} προπονήσεις`, s: 'Σε εξέλιξη' };
 }
 const needsProg = st0 => st0 && st0.k !== 'ok';
 
@@ -1205,7 +1205,7 @@ routes.athletes = async view => {
     if ((fxOn || filter === 'prog') && !P) { listEl.innerHTML = '<div class="card empty">Φόρτωση στοιχείων…</div>'; return; }
     if (filter === 'prog') list = list.slice().sort((a, b) => PSTATE[PS(a).k][2] - PSTATE[PS(b).k][2] || a.full_name.localeCompare(b.full_name));
     const pBadge = (r, short) => { const x = trn && PS(r); if (!x || (short && x.k === 'ok')) return '';
-      return `<span class="badge ${PSTATE[x.k][0]}" title="${esc(x.t)}">${icon('clip', 'sm')}${PSTATE[x.k][1]}</span>`; };
+      return `<span class="badge ${PSTATE[x.k][0]}" title="${esc(x.t)}">${icon('clip', 'sm')}${esc(x.s)}</span>`; };
     listEl.classList.toggle('compact-list', compact);
     if (compact) {   // Μόνο ονόματα: χωράνε πολλοί αθλητές στην οθόνη
       listEl.innerHTML = list.length ? `<div class="card" style="padding:2px 12px">${list.map((r, i) => `<a class="row nowrap crow" href="#/athlete/${r.athlete_id}" style="${i ? 'border-top:1px solid var(--line)' : ''}">
@@ -1221,8 +1221,8 @@ routes.athletes = async view => {
       if (r.f.n_decrease) tags.push(`<span class="badge b-bad">Δυσκολεύεται</span>`);
       if (r.f.n_increase) tags.push(`<span class="badge b-ok">${icon('trend', 'sm')}Έτοιμος για αύξηση</span>`);
       const ps = trn && PS(r), need = needsProg(ps);
-      const pline = ps ? `<div class="prog-st ${ps.k}"><span class="badge ${PSTATE[ps.k][0]}">${icon('clip', 'sm')}${PSTATE[ps.k][1]}</span>
-          <span class="tiny muted grow ellipsis">${esc(ps.t)}</span>${need ? `<button class="btn small" data-np="${r.athlete_id}">${icon('plus', 'sm')}Πρόγραμμα</button>` : ''}</div>` : '';
+      const pline = ps && ps.k !== 'ok' ? `<div class="prog-st"><span class="badge ${PSTATE[ps.k][0]}" title="${esc(ps.t)}">${icon('clip', 'sm')}${esc(ps.s)}</span>
+          ${need ? `<button class="btn small np-btn" data-np="${r.athlete_id}" title="Νέο πρόγραμμα" aria-label="Νέο πρόγραμμα">${icon('plus', 'sm')}</button>` : ''}</div>` : '';
       return `<a class="card tap" href="#/athlete/${r.athlete_id}" style="text-decoration:none;color:inherit">
         <div class="list-item">${avatar(r.full_name, '', r.athlete_id)}<div class="grow"><div class="row between nowrap"><b class="ellipsis">${esc(r.full_name)}</b>
           <span class="badge ${cls}">${relDays(d)}</span></div>
