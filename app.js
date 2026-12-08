@@ -61,7 +61,7 @@ const has = (k, m = st.cur) => inTier(k, m) && !(m && m.features && m.features[k
 const e1rm = (w, r) => (w && r) ? w * (1 + r / 30) : 0;
 
 function toast(msg, err) {
-  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg;
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : '') + (document.querySelector('.sheet-bg') ? ' top' : ''); t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), err ? 5000 : 2400);
 }
 async function q(promise) {
@@ -3380,7 +3380,7 @@ async function classSetup(view) {
 // =====================================================================
 // Προσθήκη ραντεβού στο ημερολόγιο (με υπενθύμιση 1 ώρα πριν)
 // =====================================================================
-function calSheet(x) {
+function calSheet(x, booked) {
   const t = d => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const title = `${x.name} · ${st.cur.gym_name}`, desc = x.coach_name ? 'Προπονητής: ' + x.coach_name : '';
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Omnisoft Gym//EL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
@@ -3391,7 +3391,7 @@ function calSheet(x) {
   const gUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title)
     + `&dates=${t(x.starts_at)}/${t(x.ends_at)}&details=${encodeURIComponent(desc)}&location=${encodeURIComponent(st.cur.gym_name)}`;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  sheet('Προσθήκη στο ημερολόγιο', `<p class="small muted" style="margin-top:0">${esc(x.name)} · ${fmtDateDay(athDay(x.starts_at))} ${hhmm(x.starts_at)}<br>
+  sheet(booked ? 'Η θέση σου κλείστηκε ✓' : 'Προσθήκη στο ημερολόγιο', `${booked ? '<p class="small" style="margin:0 0 4px"><b>Θέλεις να το βάλεις στο ημερολόγιο;</b></p>' : ''}<p class="small muted" style="margin-top:0">${esc(x.name)} · ${fmtDateDay(athDay(x.starts_at))} ${hhmm(x.starts_at)}<br>
       Θα σου έρθει ειδοποίηση 1 ώρα πριν.</p>
     <button class="btn block" id="calP">${icon('cal', 'sm')}${ios ? 'Ημερολόγιο iPhone' : 'Ημερολόγιο κινητού'}</button>
     <a class="btn secondary block" id="calG" href="${gUrl}" target="_blank" rel="noopener" style="margin-top:8px">Google Calendar</a>
@@ -3493,8 +3493,8 @@ routes.book = async view => {
     const now = Date.now(), up = ss.filter(x => ['booked', 'attended'].includes(x.my_status) && !x.cancelled && new Date(x.ends_at).getTime() > now);
     $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="card" style="padding:4px 14px">${up.map((x, i) => `
       <div class="row nowrap" style="padding:10px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-dot" style="background:${esc(x.color)}"></span>
-        <div class="grow"><b>${esc(x.name)}</b><div class="small muted">${fmtDateDay(athDay(x.starts_at))} · ${hhmm(x.starts_at)}</div></div>
-        <button class="icon-btn" data-cal="${x.session_id}" title="Στο ημερολόγιο" aria-label="Στο ημερολόγιο">${icon('cal', 'sm')}</button>
+        <div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="small muted nowrap">${WD[isoDow(athDay(x.starts_at))]} ${fmtDate(athDay(x.starts_at)).slice(0, 5)} · ${hhmm(x.starts_at)}</div></div>
+        <button class="icon-btn" data-cal=""${x.session_id}" title="Στο ημερολόγιο" aria-label="Στο ημερολόγιο">${icon('cal', 'sm')}</button>
         <button class="btn secondary small" data-cancel="${x.my_booking}">Ακύρωση</button></div>`).join('')}</div>` : '';
     const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(todayISO(), i)), counts = {};
     const visible = x => !x.cancelled && new Date(x.starts_at).getTime() > now && (x.kind !== 'personal' || mine(x) || x.booked < x.capacity);
@@ -3521,7 +3521,7 @@ routes.book = async view => {
     $$('#strip [data-day]').forEach(b => b.onclick = () => { sel = b.dataset.day; draw(); });
     $$('#acts [data-act]').forEach(b => b.onclick = () => { fAct = b.dataset.act; draw(); });
     $$('[data-book]', view).forEach(b => b.onclick = async () => { const x = ss.find(y => y.session_id === b.dataset.book);
-      try { await q(sb.rpc('book_session', { p_session: x.session_id })); toast('Η θέση σας κλείστηκε ✓'); calSheet(x); await load(); } catch {} });
+      try { await q(sb.rpc('book_session', { p_session: x.session_id })); calSheet(x, true); await load(); } catch {} });
     $$('[data-cal]', view).forEach(b => b.onclick = () => calSheet(ss.find(y => y.session_id === b.dataset.cal)));
     $$('[data-cancel]', view).forEach(b => b.onclick = async () => { let ci; try { ci = await q(sb.rpc('cancel_info', { p_booking: b.dataset.cancel })); } catch { return; }
       const x = ss.find(y => y.my_booking === b.dataset.cancel);
