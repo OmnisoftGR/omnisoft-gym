@@ -2449,7 +2449,7 @@ routes.me = async view => {
     </div>
     ${up.length ? `<h2>Τα ραντεβού μου</h2><div class="card" style="padding:4px 14px">${up.slice(0, 3).map((x, i) => `
       <a class="row nowrap" href="#/book" style="padding:10px 0;text-decoration:none;color:inherit;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="ses-dot" style="background:${esc(x.color)}"></span>
-        <div class="grow"><b>${esc(x.name)}</b><div class="small muted">${fmtDateDay(athDay(x.starts_at))} · ${hhmm(x.starts_at)}</div></div></a>`).join('')}</div>` : ''}
+        <div class="grow"><b>${WD[isoDow(athDay(x.starts_at))]} ${fmtDate(athDay(x.starts_at)).slice(0, 5)} · ${hhmm(x.starts_at)}</b><div class="small muted">${esc(x.name)}</div></div></a>`).join('')}</div>` : ''}
     ${sub}`;
 };
 
@@ -3518,7 +3518,7 @@ routes.book = async view => {
     const now = Date.now(), up = ss.filter(x => mine(x) && !x.cancelled && new Date(x.ends_at).getTime() > now);
     // Τα ραντεβού μου: μία γραμμή που κυλάει, χωρίς κουμπιά ακύρωσης (πατάς για λεπτομέρειες)
     $('#mine').innerHTML = up.length ? `<h2>Τα ραντεβού μου</h2><div class="mine-strip">${up.map(x => `<button class="mine-chip" data-sid="${x.session_id}">
-        <span class="ses-dot" style="background:${esc(x.color)}"></span><span><b>${esc(x.name)}</b><small>${when(x)}</small></span></button>`).join('')}</div>` : '';
+        <span class="ses-dot" style="background:${esc(x.color)}"></span><span><b>${when(x)}</b><small>${esc(x.name)}</small></span></button>`).join('')}</div>` : '';
     const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(todayISO(), i)), counts = {};
     const visible = x => !x.cancelled && new Date(x.starts_at).getTime() > now && (x.kind !== 'personal' || mine(x) || x.booked < x.capacity);
     ss.forEach(x => { if (visible(x)) { const d = athDay(x.starts_at); counts[d] = (counts[d] || 0) + 1; } });
